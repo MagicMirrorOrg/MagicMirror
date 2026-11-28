@@ -16,7 +16,7 @@ describe("Compliments module", () => {
 		global.Cron = vi.fn();
 
 		// Load the module
-		const defaults = require("../../../../../js/defaults");
+		const defaults = require("../../../../../js/defaults.mjs");
 		require(`../../../../../${defaults.defaultModulesDir}/compliments/compliments`);
 
 		// Setup module instance
