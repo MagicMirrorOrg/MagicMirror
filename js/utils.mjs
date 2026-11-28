@@ -1,17 +1,18 @@
-const fs = require("node:fs");
-const { loadEnvFile } = require("node:process");
+import fs from "node:fs";
+import { loadEnvFile } from "node:process";
+import { styleText } from "node:util";
+import Module from "node:module";
+import globals from "globals";
+import { Linter } from "eslint";
+import Log from "./logger.js";
+import defaults from "./defaults.mjs";
+import { clock as deprecatedClock, configs as deprecatedConfigs } from "./deprecated.mjs";
+import { getConfigFilePath } from "#server_functions";
 
 const modulePositions = []; // will get list from index.html
 const regionRegEx = /"region ([^"]*)/i;
 const indexFileName = "index.html";
 const discoveredPositionsJSFilename = "js/positions.js";
-
-const { styleText } = require("node:util");
-const Log = require("logger");
-const globals = require("globals");
-const { Linter } = require("eslint");
-const { getConfigFilePath } = require("#server_functions");
-
 const linter = new Linter({ configType: "flat" });
 
 class ConfigError extends Error {
@@ -27,7 +28,7 @@ class ConfigError extends Error {
  * @returns {object} The exported module value.
  */
 const requireFromString = (src) => {
-	const m = new module.constructor();
+	const m = new Module();
 	m._compile(src, "");
 	return m.exports;
 };
@@ -81,10 +82,8 @@ const getModulePositions = () => {
  * @param {object} userConfig The user config
  */
 const checkDeprecatedOptions = (userConfig) => {
-	const deprecated = require(`${global.root_path}/js/deprecated.mjs`);
-
 	// check for deprecated core options
-	const deprecatedOptions = deprecated.configs;
+	const deprecatedOptions = deprecatedConfigs;
 	const usedDeprecated = deprecatedOptions.filter((option) => userConfig.hasOwnProperty(option));
 	if (usedDeprecated.length > 0) {
 		Log.warn(`WARNING! Your config is using deprecated option(s): ${usedDeprecated.join(", ")}. Check README and Documentation for more up-to-date ways of getting the same functionality.`);
@@ -92,9 +91,8 @@ const checkDeprecatedOptions = (userConfig) => {
 
 	// check for deprecated module options
 	for (const element of userConfig.modules) {
-		if (deprecated[element.module] !== undefined && element.config !== undefined) {
-			const deprecatedModuleOptions = deprecated[element.module];
-			const usedDeprecatedModuleOptions = deprecatedModuleOptions.filter((option) => element.config.hasOwnProperty(option));
+		if (element.module === "clock" && element.config !== undefined) {
+			const usedDeprecatedModuleOptions = deprecatedClock.filter((option) => element.config.hasOwnProperty(option));
 			if (usedDeprecatedModuleOptions.length > 0) {
 				Log.warn(`WARNING! Your config for module ${element.module} is using deprecated option(s): ${usedDeprecatedModuleOptions.join(", ")}. Check README and Documentation for more up-to-date ways of getting the same functionality.`);
 			}
@@ -108,7 +106,7 @@ const checkDeprecatedOptions = (userConfig) => {
  */
 const loadConfig = () => {
 	Log.log("Loading config ...");
-	const defaults = require("./defaults");
+
 	if (global.mmTestMode) {
 		// if we are running in test mode
 		defaults.address = "0.0.0.0";
@@ -301,4 +299,4 @@ const checkConfigFile = (configObject) => {
 	}
 };
 
-module.exports = { loadConfig, getModulePositions, moduleHasValidPosition, checkConfigFile, ConfigError };
+export { loadConfig, getModulePositions, moduleHasValidPosition, checkConfigFile, ConfigError };

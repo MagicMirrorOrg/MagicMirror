@@ -1,11 +1,11 @@
 import "./alias-resolver.js";
 import Log from "./logger.js";
-import Utils from "./utils.js";
+import { checkConfigFile, ConfigError } from "./utils.mjs";
 
 try {
-	Utils.checkConfigFile();
+	checkConfigFile();
 } catch (error) {
-	if (error instanceof Utils.ConfigError) {
+	if (error instanceof ConfigError) {
 		Log.error(error.message);
 	} else {
 		const message = error?.message ?? error;
