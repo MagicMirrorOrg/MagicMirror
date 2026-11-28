@@ -1,7 +1,6 @@
-const fs = require("node:fs");
-
-const Log = require("../../../js/logger");
-const { checkConfigFile, ConfigError } = require("../../../js/utils");
+import fs from "node:fs";
+import { checkConfigFile, ConfigError, loadConfig } from "../../../js/utils.mjs";
+import Log from "../../../js/logger.js";
 
 const createConfigObject = (modules, configContentFull = "module.exports = { modules: [] };") => ({
 	configFilename: "config.js",
@@ -53,6 +52,23 @@ describe("utils", () => {
 			]);
 		}).not.toThrow();
 		expect(Log.error).not.toHaveBeenCalled();
+	});
+
+	it("keeps config __dirname relative to the process working directory", () => {
+		const previousConfigurationFile = global.configuration_file;
+		const configFilename = `${process.cwd()}/tests/configs/dirname-test.js`;
+		global.configuration_file = configFilename;
+		vi.spyOn(fs, "readFileSync").mockImplementationOnce(() => "module.exports = { modules: [], configDir: __dirname };");
+
+		try {
+			expect(loadConfig().fullConf.configDir).toBe(".");
+		} finally {
+			if (previousConfigurationFile === undefined) {
+				delete global.configuration_file;
+			} else {
+				global.configuration_file = previousConfigurationFile;
+			}
+		}
 	});
 
 	it("throws when modules is not an array", () => {

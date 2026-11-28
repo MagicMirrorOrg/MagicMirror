@@ -82,4 +82,3 @@ const defaults = {
 };
 
 export default defaults;
-export { defaults as "module.exports" };
