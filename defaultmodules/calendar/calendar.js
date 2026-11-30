@@ -57,7 +57,6 @@ Module.register("calendar", {
 		excludedEvents: [],
 		sliceMultiDayEvents: false,
 		broadcastPastEvents: false,
-		keepEventsOnError: false, // keep showing the last known events if a later fetch fails (the error is hidden unless there are no events)
 		nextDaysRelative: false,
 		selfSignedCert: false,
 		coloredText: false,
@@ -222,9 +221,8 @@ Module.register("calendar", {
 				return;
 			}
 		} else if (notification === "CALENDAR_ERROR") {
-			const error_message = this.translate(payload.error_type);
 			// errors without url (e.g. malformed url) cannot be attributed to a calendar
-			this.errors[payload.url ?? ""] = this.translate("MODULE_CONFIG_ERROR", { MODULE_NAME: this.name, ERROR: error_message });
+			this.errors[payload.url ?? ""] = this.translate(payload.error_type);
 			this.loaded = true;
 		}
 
@@ -232,13 +230,52 @@ Module.register("calendar", {
 	},
 
 	/**
-	 * Whether the fetch error should replace the calendar content.
+	 * Whether a fetch error should replace the whole calendar.
+	 * Errors of single calendars are shown next to their events instead,
+	 * unless there are no events to show or the error belongs to no calendar.
 	 * @param {object[]} events the events that would be displayed
-	 * @returns {boolean} true if the error should be shown
+	 * @returns {boolean} true if the error should replace the calendar
 	 */
 	shouldShowError (events) {
-		if (Object.keys(this.errors).length === 0) return false;
-		return !(this.config.keepEventsOnError && events.length > 0);
+		if ("" in this.errors) return true;
+		return Object.keys(this.errors).length > 0 && events.length === 0;
+	},
+
+	/**
+	 * Name used for a calendar in the stale note: its configured name, or else its hostname.
+	 * @param {string} url The calendar url
+	 * @returns {string} the label
+	 */
+	staleLabelForUrl (url) {
+		const name = this.calendarNameForUrl(url);
+		if (name) return name;
+		try {
+			return new URL(url).hostname;
+		} catch {
+			return url;
+		}
+	},
+
+	/**
+	 * Text of the note shown for a calendar whose last fetch failed.
+	 * @param {string} url The calendar url
+	 * @returns {string} e.g. "Work: No internet connection."
+	 */
+	staleNoteText (url) {
+		return `${this.staleLabelForUrl(url)}: ${this.errors[url]}`;
+	},
+
+	/**
+	 * Marks an event row as coming from a calendar whose last fetch failed.
+	 * @param {HTMLElement} eventWrapper the event row
+	 * @param {HTMLElement} symbolWrapper the symbol cell
+	 * @param {HTMLElement} titleWrapper the title cell
+	 */
+	markStale (eventWrapper, symbolWrapper, titleWrapper) {
+		eventWrapper.className += " stale";
+		const icon = document.createElement("span");
+		icon.className = "stale-icon fa-solid fa-triangle-exclamation";
+		(this.config.displaySymbol ? symbolWrapper : titleWrapper).prepend(icon);
 	},
 
 	// Override dom generator.
@@ -248,7 +285,7 @@ Module.register("calendar", {
 		wrapper.className = this.config.tableClass;
 
 		if (this.shouldShowError(events)) {
-			wrapper.innerHTML = Object.values(this.errors)[0];
+			wrapper.innerHTML = this.translate("MODULE_CONFIG_ERROR", { MODULE_NAME: this.name, ERROR: Object.values(this.errors)[0] });
 			wrapper.className = `${this.config.tableClass} dimmed`;
 			return wrapper;
 		}
@@ -401,6 +438,10 @@ Module.register("calendar", {
 				titleWrapper.className = `title ${titleClass}`;
 			}
 
+			if (event.url in this.errors) {
+				this.markStale(eventWrapper, symbolWrapper, titleWrapper);
+			}
+
 			if (this.config.timeFormat === "dateheaders") {
 				this.renderDateHeadersEventTime(eventWrapper, titleWrapper, event, eventStartDateMoment, eventEndDateMoment);
 			} else {
@@ -470,6 +511,17 @@ Module.register("calendar", {
 				}
 			}
 		});
+
+		// one note per calendar whose last fetch failed
+		for (const url of Object.keys(this.errors)) {
+			const noteRow = document.createElement("tr");
+			noteRow.className = "stale-note dimmed xsmall";
+			const noteCell = document.createElement("td");
+			noteCell.colSpan = "3";
+			noteCell.textContent = this.staleNoteText(url);
+			noteRow.appendChild(noteCell);
+			wrapper.appendChild(noteRow);
+		}
 
 		return wrapper;
 	},
