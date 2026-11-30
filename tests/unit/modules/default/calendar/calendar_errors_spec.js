@@ -75,6 +75,7 @@ describe("Calendar error handling", () => {
 
 	it("shows the full error for errors that belong to no calendar", () => {
 		const m = loadModule();
+		// node_helper sends no url for a malformed calendar url
 		m.socketNotificationReceived("CALENDAR_ERROR", { id: "calendar_1", error_type: "MODULE_ERROR_MALFORMED_URL" });
 		expect(m.shouldShowError([{ url: URL_B }])).toBe(true);
 	});
@@ -114,6 +115,14 @@ describe("Calendar error handling", () => {
 		m.config.calendars = [{ url: URL_A }];
 		m.socketNotificationReceived("CALENDAR_ERROR", fail(URL_A));
 		expect(m.staleNoteText(URL_A)).toBe("a.example: MODULE_ERROR_NO_CONNECTION");
+	});
+
+	it("shows one note for calendars that would produce the same note", () => {
+		const m = loadModule();
+		m.config.calendars = [{ url: URL_A }, { url: `${URL_A}?other` }];
+		m.socketNotificationReceived("CALENDAR_ERROR", fail(URL_A));
+		m.socketNotificationReceived("CALENDAR_ERROR", fail(`${URL_A}?other`));
+		expect(m.staleNotes()).toEqual(["a.example: MODULE_ERROR_NO_CONNECTION"]);
 	});
 
 	describe("markStale", () => {

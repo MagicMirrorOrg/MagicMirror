@@ -266,6 +266,15 @@ Module.register("calendar", {
 	},
 
 	/**
+	 * Notes for all calendars whose last fetch failed, without duplicates
+	 * (e.g. several unnamed calendars on the same host failing the same way).
+	 * @returns {string[]} note texts
+	 */
+	staleNotes () {
+		return [...new Set(Object.keys(this.errors).map((url) => this.staleNoteText(url)))];
+	},
+
+	/**
 	 * Marks an event row as coming from a calendar whose last fetch failed.
 	 * @param {HTMLElement} eventWrapper the event row
 	 * @param {HTMLElement} symbolWrapper the symbol cell
@@ -513,12 +522,12 @@ Module.register("calendar", {
 		});
 
 		// one note per calendar whose last fetch failed
-		for (const url of Object.keys(this.errors)) {
+		for (const text of this.staleNotes()) {
 			const noteRow = document.createElement("tr");
 			noteRow.className = "stale-note dimmed xsmall";
 			const noteCell = document.createElement("td");
 			noteCell.colSpan = "3";
-			noteCell.textContent = this.staleNoteText(url);
+			noteCell.textContent = text;
 			noteRow.appendChild(noteCell);
 			wrapper.appendChild(noteRow);
 		}
