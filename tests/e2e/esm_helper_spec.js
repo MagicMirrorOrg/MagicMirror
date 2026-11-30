@@ -33,4 +33,12 @@ describe("ESM node helper", () => {
 		expect(res.status).toBe(200);
 		expect(await res.text()).toBe("pong\n");
 	});
+
+	it("serves stylesheets from the helper before the missing stylesheet handler", async () => {
+		const res = await fetch(`http://localhost:${port}/esmHelper/helper.css`);
+
+		expect(res.status).toBe(200);
+		expect(res.headers.get("content-type")).toMatch(/^text\/css/);
+		expect(await res.text()).toContain("display: block;");
+	});
 });

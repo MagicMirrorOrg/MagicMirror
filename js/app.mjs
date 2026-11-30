@@ -7,10 +7,8 @@ import { Agent, setGlobalDispatcher } from "undici";
 import packageJson from "../package.json" with { type: "json" };
 import Log from "./logger.js";
 import Server from "./server.mjs";
-import Utils from "./utils.js";
+import { ConfigError, loadConfig, checkConfigFile, getModulePositions, moduleHasValidPosition } from "./utils.mjs";
 import { getEnvVarsAsObj } from "#server_functions";
-
-const { ConfigError } = Utils;
 // global absolute root path
 global.root_path = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -232,12 +230,12 @@ class App {
 				global.configuration_file = process.env.MM_CONFIG_FILE.replace(`${global.root_path}/`, "");
 			}
 
-			const configObj = Utils.loadConfig();
+			const configObj = loadConfig();
 			global.config = configObj.fullConf;
 			// Keep a copy of the redacted config to later verify module secret permissions
 			global.configRedacted = configObj.redactedConf;
 			const config = global.config;
-			Utils.checkConfigFile(configObj);
+			checkConfigFile(configObj);
 
 			global.defaultModulesDir = config.defaultModulesDir;
 			const defaultModulesPath = path.resolve(`${global.root_path}/${global.defaultModulesDir}/defaultmodules`);
@@ -261,13 +259,13 @@ class App {
 			}
 
 			// get the used module positions
-			Utils.getModulePositions();
+			getModulePositions();
 
 			const modules = [];
 			for (const module of config.modules) {
 				if (module.disabled) continue;
 				if (module.module) {
-					if (Utils.moduleHasValidPosition(module.position) || typeof (module.position) === "undefined") {
+					if (moduleHasValidPosition(module.position) || typeof (module.position) === "undefined") {
 						// Only add this module to be loaded if it is not a duplicate (repeated instance of the same module)
 						if (!modules.includes(module.module)) {
 							modules.push(module.module);

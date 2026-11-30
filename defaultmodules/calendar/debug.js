@@ -3,10 +3,7 @@
  * use this script with `node debug.js` to test the fetcher without the need
  * of starting the MagicMirror² core. Adjust the values below to your desire.
  */
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
-require("../../js/alias-resolver.js");
+import "../../js/alias-resolver.js";
 
 const { default: Log } = await import("logger");
 const { CalendarFetcher } = await import("./calendarfetcher.js");

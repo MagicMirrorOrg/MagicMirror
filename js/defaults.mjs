@@ -81,7 +81,4 @@ const defaults = {
 	]
 };
 
-/*************** DO NOT EDIT THE LINE BELOW ***************/
-if (typeof module !== "undefined") {
-	module.exports = defaults;
-}
+export default defaults;

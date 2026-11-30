@@ -1,7 +1,9 @@
+import defaults from "../../../../../js/defaults.mjs";
+
 describe("Compliments module", () => {
 	let complimentsModule;
 
-	beforeEach(() => {
+	beforeEach(async () => {
 		// Mock global dependencies
 		global.Module = {
 			register: vi.fn((name, moduleDefinition) => {
@@ -16,10 +18,7 @@ describe("Compliments module", () => {
 		global.Cron = vi.fn();
 
 		// Load the module
-		const defaults = require("../../../../../js/defaults");
-		require(`../../../../../${defaults.defaultModulesDir}/compliments/compliments`);
-
-		// Setup module instance
+		await import(`../../../../../${defaults.defaultModulesDir}/compliments/compliments.js`);
 		complimentsModule.config = { ...complimentsModule.defaults };
 		complimentsModule.name = "compliments";
 		complimentsModule.file = vi.fn((path) => `http://localhost:8080/${defaults.defaultModulesDir}/compliments/${path}`);
