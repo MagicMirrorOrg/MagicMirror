@@ -63,6 +63,8 @@ export default NodeHelper.create({
 
 			fetcher.onError((fetcher, errorInfo) => {
 				Log.error("Calendar Error. Could not fetch calendar: ", fetcher.url, errorInfo.message || errorInfo);
+				// keep showing the last known events while the fetcher is still retrying
+				if (fetcher.isTransientError(errorInfo)) return;
 				this.sendSocketNotification("CALENDAR_ERROR", {
 					id: identifier,
 					url: fetcher.url,

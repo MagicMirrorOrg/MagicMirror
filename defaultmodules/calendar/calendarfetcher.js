@@ -115,6 +115,18 @@ class CalendarFetcher {
 	}
 
 	/**
+	 * Whether a fetch error is likely to resolve on its own while retries remain.
+	 * Network and server errors are retried with backoff; anything else (auth,
+	 * rate limiting, client or parse errors) needs attention right away.
+	 * @param {object} errorInfo error info emitted by the fetcher
+	 * @returns {boolean} true if the error should not be surfaced yet
+	 */
+	isTransientError (errorInfo) {
+		const retryable = errorInfo.errorType === "NETWORK_ERROR" || errorInfo.errorType === "SERVER_ERROR";
+		return retryable && errorInfo.retryCount < this.httpFetcher.maxRetries;
+	}
+
+	/**
 	 * Broadcasts the current events to listeners
 	 */
 	broadcastEvents () {

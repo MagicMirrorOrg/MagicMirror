@@ -125,4 +125,22 @@ describe("CalendarFetcher", () => {
 			});
 		});
 	});
+	describe("isTransientError", () => {
+		it("treats network errors with retries left as transient", () => {
+			expect(makeFetcher().isTransientError({ errorType: "NETWORK_ERROR", retryCount: 1 })).toBe(true);
+		});
+
+		it("treats network errors as persistent once retries are used up", () => {
+			expect(makeFetcher().isTransientError({ errorType: "NETWORK_ERROR", retryCount: 3 })).toBe(false);
+		});
+
+		it("treats server errors with retries left as transient", () => {
+			expect(makeFetcher().isTransientError({ errorType: "SERVER_ERROR", retryCount: 2 })).toBe(true);
+		});
+
+		it("never treats auth or parse errors as transient", () => {
+			expect(makeFetcher().isTransientError({ errorType: "AUTH_FAILURE", retryCount: 0 })).toBe(false);
+			expect(makeFetcher().isTransientError({ errorType: "PARSE_ERROR" })).toBe(false);
+		});
+	});
 });
