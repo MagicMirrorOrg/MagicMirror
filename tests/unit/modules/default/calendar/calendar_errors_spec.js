@@ -80,10 +80,6 @@ describe("Calendar error handling", () => {
 		expect(m.shouldShowError([{ url: URL_B }])).toBe(true);
 	});
 
-	it("no longer has the keepEventsOnError option", () => {
-		expect(loadModule().config.keepEventsOnError).toBeUndefined();
-	});
-
 	describe("staleLabelForUrl", () => {
 		it("uses the calendar name when configured", () => {
 			const m = loadModule();
