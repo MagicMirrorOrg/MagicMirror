@@ -113,6 +113,9 @@ Module.register("calendar", {
 		// indicate no data available yet
 		this.loaded = false;
 
+		// current fetch errors, keyed by calendar url
+		this.errors = {};
+
 		// data holder of calendar url. Avoid fade out/in on updateDom (one for each calendar update)
 		this.calendarDisplayer = {};
 
@@ -189,21 +192,24 @@ Module.register("calendar", {
 			// save the event list
 			this.calendarData[payload.url].events = payload.events;
 
-			this.error = null;
+			// a successful fetch clears the error of this calendar; the UI must then be redrawn
+			// even if the events did not change, otherwise the error stays visible
+			const recovered = payload.url in this.errors;
+			delete this.errors[payload.url];
 			this.loaded = true;
 
 			if (this.config.broadcastEvents) {
 				this.broadcastEvents();
 			}
 			// if the checksum is the same
-			if (this.calendarData[payload.url].checksum === payload.checksum) {
+			if (!recovered && this.calendarData[payload.url].checksum === payload.checksum) {
 				// then don't update the UI
 				return;
 			}
 			// haven't seen or the checksum is different
 			this.calendarData[payload.url].checksum = payload.checksum;
 
-			if (!this.config.updateOnFetch) {
+			if (!this.config.updateOnFetch && !recovered) {
 				if (this.calendarDisplayer[payload.url] === undefined) {
 					// calendar will never displayed, so display it
 					this.updateDom(this.config.animationSpeed);
@@ -215,12 +221,70 @@ Module.register("calendar", {
 				return;
 			}
 		} else if (notification === "CALENDAR_ERROR") {
-			const error_message = this.translate(payload.error_type);
-			this.error = this.translate("MODULE_CONFIG_ERROR", { MODULE_NAME: this.name, ERROR: error_message });
+			// errors without url (e.g. malformed url) cannot be attributed to a calendar
+			this.errors[payload.url ?? ""] = this.translate(payload.error_type);
 			this.loaded = true;
 		}
 
 		this.updateDom(this.config.animationSpeed);
+	},
+
+	/**
+	 * Whether a fetch error should replace the whole calendar.
+	 * Errors of single calendars are shown next to their events instead,
+	 * unless there are no events to show or the error belongs to no calendar.
+	 * @param {object[]} events the events that would be displayed
+	 * @returns {boolean} true if the error should replace the calendar
+	 */
+	shouldShowError (events) {
+		if ("" in this.errors) return true;
+		return Object.keys(this.errors).length > 0 && events.length === 0;
+	},
+
+	/**
+	 * Name used for a calendar in the stale note: its configured name, or else its hostname.
+	 * @param {string} url The calendar url
+	 * @returns {string} the label
+	 */
+	staleLabelForUrl (url) {
+		const name = this.calendarNameForUrl(url);
+		if (name) return name;
+		try {
+			return new URL(url).hostname;
+		} catch {
+			return url;
+		}
+	},
+
+	/**
+	 * Text of the note shown for a calendar whose last fetch failed.
+	 * @param {string} url The calendar url
+	 * @returns {string} e.g. "Work: No internet connection."
+	 */
+	staleNoteText (url) {
+		return `${this.staleLabelForUrl(url)}: ${this.errors[url]}`;
+	},
+
+	/**
+	 * Notes for all calendars whose last fetch failed, without duplicates
+	 * (e.g. several unnamed calendars on the same host failing the same way).
+	 * @returns {string[]} note texts
+	 */
+	staleNotes () {
+		return [...new Set(Object.keys(this.errors).map((url) => this.staleNoteText(url)))];
+	},
+
+	/**
+	 * Marks an event row as coming from a calendar whose last fetch failed.
+	 * @param {HTMLElement} eventWrapper the event row
+	 * @param {HTMLElement} symbolWrapper the symbol cell
+	 * @param {HTMLElement} titleWrapper the title cell
+	 */
+	markStale (eventWrapper, symbolWrapper, titleWrapper) {
+		eventWrapper.className += " stale";
+		const icon = document.createElement("span");
+		icon.className = "stale-icon fa-solid fa-triangle-exclamation";
+		(this.config.displaySymbol ? symbolWrapper : titleWrapper).prepend(icon);
 	},
 
 	// Override dom generator.
@@ -229,8 +293,8 @@ Module.register("calendar", {
 		const wrapper = document.createElement("table");
 		wrapper.className = this.config.tableClass;
 
-		if (this.error) {
-			wrapper.innerHTML = this.error;
+		if (this.shouldShowError(events)) {
+			wrapper.innerHTML = this.translate("MODULE_CONFIG_ERROR", { MODULE_NAME: this.name, ERROR: Object.values(this.errors)[0] });
 			wrapper.className = `${this.config.tableClass} dimmed`;
 			return wrapper;
 		}
@@ -383,6 +447,10 @@ Module.register("calendar", {
 				titleWrapper.className = `title ${titleClass}`;
 			}
 
+			if (event.url in this.errors) {
+				this.markStale(eventWrapper, symbolWrapper, titleWrapper);
+			}
+
 			if (this.config.timeFormat === "dateheaders") {
 				this.renderDateHeadersEventTime(eventWrapper, titleWrapper, event, eventStartDateMoment, eventEndDateMoment);
 			} else {
@@ -452,6 +520,17 @@ Module.register("calendar", {
 				}
 			}
 		});
+
+		// one note per calendar whose last fetch failed
+		for (const text of this.staleNotes()) {
+			const noteRow = document.createElement("tr");
+			noteRow.className = "stale-note dimmed xsmall";
+			const noteCell = document.createElement("td");
+			noteCell.colSpan = "3";
+			noteCell.textContent = text;
+			noteRow.appendChild(noteCell);
+			wrapper.appendChild(noteRow);
+		}
 
 		return wrapper;
 	},

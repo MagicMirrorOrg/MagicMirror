@@ -18,7 +18,7 @@ export default NodeHelper.create({
 			const key = payload.id + payload.url;
 			if (typeof this.fetchers[key] === "undefined") {
 				Log.error("No fetcher exists with key: ", key);
-				this.sendSocketNotification("CALENDAR_ERROR", { error_type: "MODULE_ERROR_UNSPECIFIED" });
+				this.sendSocketNotification("CALENDAR_ERROR", { id: payload.id, url: payload.url, error_type: "MODULE_ERROR_UNSPECIFIED" });
 				return;
 			}
 			this.fetchers[key].fetchCalendar();
@@ -43,7 +43,7 @@ export default NodeHelper.create({
 			new URL(url);
 		} catch (error) {
 			Log.error("Malformed calendar url: ", url, error);
-			this.sendSocketNotification("CALENDAR_ERROR", { error_type: "MODULE_ERROR_MALFORMED_URL" });
+			this.sendSocketNotification("CALENDAR_ERROR", { id: identifier, error_type: "MODULE_ERROR_MALFORMED_URL" });
 			return;
 		}
 
@@ -63,8 +63,11 @@ export default NodeHelper.create({
 
 			fetcher.onError((fetcher, errorInfo) => {
 				Log.error("Calendar Error. Could not fetch calendar: ", fetcher.url, errorInfo.message || errorInfo);
+				// keep showing the last known events while the fetcher is still retrying
+				if (fetcher.isTransientError(errorInfo)) return;
 				this.sendSocketNotification("CALENDAR_ERROR", {
 					id: identifier,
+					url: fetcher.url,
 					error_type: errorInfo.translationKey
 				});
 			});
