@@ -1,11 +1,9 @@
-require("../js/alias-resolver");
-
-const Log = require("../js/logger");
-const { getServerPort } = require("#server_functions");
-
+import "../js/alias-resolver.js";
+import Log from "../js/logger.js";
+import app from "../js/app.mjs";
+import { getServerPort } from "#server_functions";
 
 const startServer = async () => {
-	const { default: app } = await import("../js/app.mjs");
 	const config = await app.start();
 	const bindAddress = config.address ? config.address : "localhost";
 	const httpType = config.useHttps ? "https" : "http";
