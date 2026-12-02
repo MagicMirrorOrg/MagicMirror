@@ -13,7 +13,7 @@ const modulePositions = []; // will get list from index.html
 const regionRegEx = /"region ([^"]*)/i;
 const indexFileName = "index.html";
 const discoveredPositionsJSFilename = "js/positions.js";
-const linter = new Linter({ configType: "flat" });
+const linter = new Linter();
 
 class ConfigError extends Error {
 	constructor (message) {
