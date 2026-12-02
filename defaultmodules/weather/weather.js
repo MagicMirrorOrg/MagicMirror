@@ -260,11 +260,20 @@ Module.register("weather", {
 
 		const hourlyData = hourlySourceData?.filter(keepByConfiguredIncrement);
 
+		const isHourly = this.config.type.toLowerCase() === "hourly";
+		let columnCount = isHourly ? 3 : 4;
+
+		if (this.config.showUVIndex) columnCount++;
+		if (isHourly && this.config.showHumidity !== "none") columnCount++;
+		if (this.config.showPrecipitationAmount) columnCount++;
+		if (this.config.showPrecipitationProbability) columnCount++;
+
 		return {
 			config: this.config,
 			current: this.currentWeatherObject,
 			forecast: this.weatherForecastArray,
 			hourly: hourlyData,
+			columnCount,
 			indoor: {
 				humidity: this.indoorHumidity,
 				temperature: this.indoorTemperature

@@ -62,6 +62,16 @@ describe("Weather module: Weather Forecast", () => {
 				expect(firstCell.x).toBe(secondCell.x);
 			}
 		});
+
+		it("should fill the available module width", async () => {
+			const forecast = page.locator(".weather .weather-forecast");
+			const [forecastWidth, contentWidth] = await forecast.evaluate((element) => [
+				element.getBoundingClientRect().width,
+				element.parentElement.getBoundingClientRect().width
+			]);
+
+			expect(Math.abs(forecastWidth - contentWidth)).toBeLessThan(1);
+		});
 	});
 
 	describe("Absolute configuration", () => {
@@ -104,6 +114,13 @@ describe("Weather module: Weather Forecast", () => {
 				expect(firstCell.y).toBe(firstRow.y);
 				expect(secondCell.y).toBe(secondRow.y);
 			}
+		});
+
+		it("should place the last enabled column at the grid edge", async () => {
+			const grid = await page.locator(".weather .myTableClass.weather-forecast").boundingBox();
+			const precipitationAmount = await page.locator(".weather .myTableClass.weather-forecast .weather-forecast-row:first-child .precipitation-amount").boundingBox();
+
+			expect(Math.abs(grid.x + grid.width - precipitationAmount.x - precipitationAmount.width)).toBeLessThan(1);
 		});
 
 		it("should expose forecast column order through CSS", async () => {

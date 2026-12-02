@@ -30,6 +30,13 @@ describe("Weather module: Weather Hourly Forecast", () => {
 				expect(firstCell.x).toBe(secondCell.x);
 			}
 		});
+
+		it("should place the last enabled column at the grid edge", async () => {
+			const grid = await page.locator(".weather .weather-hourly").boundingBox();
+			const temperature = await page.locator(".weather .weather-hourly-row:first-child .temperature").boundingBox();
+
+			expect(Math.abs(grid.x + grid.width - temperature.x - temperature.width)).toBeLessThan(1);
+		});
 	});
 
 	describe("Hourly weather options", () => {

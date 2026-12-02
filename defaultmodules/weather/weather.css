@@ -14,8 +14,8 @@
 .weather .weather-forecast,
 .weather .weather-hourly {
   display: grid;
-  width: max-content;
-  grid-template-columns: repeat(7, max-content);
+  grid-template-columns: repeat(var(--weather-columns), max-content);
+  justify-content: space-between;
 }
 
 .weather .weather-forecast-row,
