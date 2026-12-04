@@ -1,9 +1,9 @@
 import "./alias-resolver.js";
 import Log from "./logger.js";
-import { checkConfigFile, ConfigError } from "./utils.mjs";
+import { loadConfig, ConfigError } from "./utils.mjs";
 
 try {
-	checkConfigFile();
+	loadConfig();
 } catch (error) {
 	if (error instanceof ConfigError) {
 		Log.error(error.message);
