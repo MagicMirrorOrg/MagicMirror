@@ -7,7 +7,7 @@ import { Agent, setGlobalDispatcher } from "undici";
 import packageJson from "../package.json" with { type: "json" };
 import Log from "./logger.js";
 import Server from "./server.mjs";
-import { ConfigError, loadConfig, checkConfigFile, getModulePositions, moduleHasValidPosition } from "./utils.mjs";
+import { ConfigError, loadConfig, getModulePositions, moduleHasValidPosition } from "./utils.mjs";
 import { getEnvVarsAsObj } from "#server_functions";
 // global absolute root path
 global.root_path = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -235,7 +235,6 @@ class App {
 			// Keep a copy of the redacted config to later verify module secret permissions
 			global.configRedacted = configObj.redactedConf;
 			const config = global.config;
-			checkConfigFile(configObj);
 
 			global.defaultModulesDir = config.defaultModulesDir;
 			const defaultModulesPath = path.resolve(`${global.root_path}/${global.defaultModulesDir}/defaultmodules`);

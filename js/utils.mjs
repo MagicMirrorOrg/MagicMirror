@@ -13,7 +13,7 @@ const modulePositions = []; // will get list from index.html
 const regionRegEx = /"region ([^"]*)/i;
 const indexFileName = "index.html";
 const discoveredPositionsJSFilename = "js/positions.js";
-const linter = new Linter({ configType: "flat" });
+const linter = new Linter();
 
 class ConfigError extends Error {
 	constructor (message) {
@@ -101,8 +101,8 @@ const checkDeprecatedOptions = (userConfig) => {
 };
 
 /**
- * Loads the config file. Combines it with the defaults and returns the config
- * @returns {object} an object holding full and redacted config
+ * Loads the config file, merges it with the defaults, and validates the module structure.
+ * @returns {{ fullConf: object, redactedConf: object }} The full and redacted configurations.
  */
 const loadConfig = () => {
 	Log.log("Loading config ...");
@@ -137,8 +137,20 @@ const loadConfig = () => {
 	}
 
 	// Load config.js and catch errors if not accessible
+	let configContent;
 	try {
-		const configContent = fs.readFileSync(configFilename, "utf-8");
+		configContent = fs.readFileSync(configFilename, "utf-8");
+	} catch (error) {
+		if (error.code === "ENOENT") {
+			throw new ConfigError(`Could not find config file: ${configFilename}`);
+		}
+		if (error.code === "EACCES") {
+			throw new ConfigError(`No permission to read config file: ${configFilename}`);
+		}
+		throw new ConfigError(`Cannot access config file: ${configFilename}\n${error.message}`);
+	}
+
+	try {
 		let configContentFull = configContent;
 		let configContentRedacted = configContent;
 		Object.keys(process.env).forEach((env) => {
@@ -150,10 +162,8 @@ const loadConfig = () => {
 				configContentRedacted = configContentRedacted.replaceAll(`\${${env}}`, process.env[env]);
 			}
 		});
+		checkConfigSyntax(configFilename, configContentFull);
 		const configObj = {
-			configFilename: configFilename,
-			configContentFull: configContentFull,
-			configContentRedacted: configContentRedacted,
 			redactedConf: Object.assign({}, defaults, requireFromString(configContentRedacted)),
 			fullConf: Object.assign({}, defaults, requireFromString(configContentFull))
 		};
@@ -161,6 +171,7 @@ const loadConfig = () => {
 		if (Object.keys(configObj.fullConf).length === 0) {
 			Log.error("WARNING! Config file appears empty, maybe missing module.exports last line?");
 		}
+		validateModulePositions(configObj.fullConf);
 		checkDeprecatedOptions(configObj.fullConf);
 
 		try {
@@ -173,13 +184,10 @@ const loadConfig = () => {
 		return configObj;
 
 	} catch (error) {
-		let errorMessage = `Cannot access config file: ${configFilename}\n${error.message}`;
-		if (error.code === "ENOENT") {
-			errorMessage = `Could not find config file: ${configFilename}`;
-		} else if (error.code === "EACCES") {
-			errorMessage = `No permission to read config file: ${configFilename}`;
+		if (error instanceof ConfigError) {
+			throw error;
 		}
-		throw new ConfigError(errorMessage);
+		throw new ConfigError(`Cannot load config file: ${configFilename}\n${error.message}`);
 	}
 };
 
@@ -187,10 +195,12 @@ const loadConfig = () => {
  * Runs the ESLint checks configured for the config file.
  * @param {string} configFileName - The filename shown in lint messages.
  * @param {string} configFileContent - The config file content to lint.
- * @returns {Array<object>} ESLint messages for linting problems.
+ * @throws {ConfigError} When ESLint reports problems.
  */
-const lintConfigFile = (configFileName, configFileContent) => {
-	return linter.verify(
+const checkConfigSyntax = (configFileName, configFileContent) => {
+	Log.info(`Checking config file ${configFileName} ...`);
+
+	const errors = linter.verify(
 		configFileContent,
 		{
 			languageOptions: {
@@ -207,6 +217,11 @@ const lintConfigFile = (configFileName, configFileContent) => {
 		},
 		configFileName
 	);
+	if (errors.length > 0) {
+		throw new ConfigError(formatConfigSyntaxErrors(errors));
+	}
+
+	Log.info(styleText("green", "Your configuration file doesn't contain syntax errors :)"));
 };
 
 /**
@@ -273,30 +288,4 @@ const validateModulePositions = (data) => {
 	Log.info(styleText("green", "Your modules structure configuration doesn't contain errors :)"));
 };
 
-/**
- * Checks the config file by orchestrating syntax and structure validation.
- *
- * Syntax errors and invalid module structures are fatal. Unknown module
- * positions remain warnings only.
- * @param {object} [configObject] - The loaded config object. When omitted, the config is loaded first.
- * @throws {ConfigError} When the configuration contains fatal errors.
- */
-const checkConfigFile = (configObject) => {
-	let configObj = configObject;
-	if (!configObj) configObj = loadConfig();
-	const configFileName = configObj.configFilename;
-
-	// Validate syntax of the configuration file first.
-	Log.info(`Checking config file ${configFileName} ...`);
-
-	const errors = lintConfigFile(configFileName, configObj.configContentFull);
-
-	if (errors.length === 0) {
-		Log.info(styleText("green", "Your configuration file doesn't contain syntax errors :)"));
-		validateModulePositions(configObj.fullConf);
-	} else {
-		throw new ConfigError(formatConfigSyntaxErrors(errors));
-	}
-};
-
-export { loadConfig, getModulePositions, moduleHasValidPosition, checkConfigFile, ConfigError };
+export { loadConfig, getModulePositions, moduleHasValidPosition, ConfigError };

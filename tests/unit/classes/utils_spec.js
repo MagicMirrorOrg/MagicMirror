@@ -1,21 +1,30 @@
 import fs from "node:fs";
-import { checkConfigFile, ConfigError, loadConfig } from "../../../js/utils.mjs";
+import { ConfigError, loadConfig } from "../../../js/utils.mjs";
 import Log from "../../../js/logger.js";
 
-const createConfigObject = (modules, configContentFull = "module.exports = { modules: [] };") => ({
-	configFilename: "config.js",
-	configContentFull,
-	fullConf: { modules }
-});
+const loadConfigWithModules = (modules) => {
+	const previousConfigurationFile = global.configuration_file;
+	global.configuration_file = `${process.cwd()}/tests/configs/modules-test.js`;
+	vi.spyOn(fs, "readFileSync").mockImplementationOnce(() => `module.exports = { modules: ${JSON.stringify(modules)} };`);
 
-const runCheck = (modules, configContentFull) => {
-	checkConfigFile(createConfigObject(modules, configContentFull));
+	try {
+		return loadConfig();
+	} finally {
+		if (previousConfigurationFile === undefined) {
+			delete global.configuration_file;
+		} else {
+			global.configuration_file = previousConfigurationFile;
+		}
+	}
 };
 
-const expectConfigErrorForModules = (modules) => {
+const expectConfigErrorForModules = (modules, message) => {
 	expect(() => {
-		runCheck(modules);
-	}).toThrow(ConfigError);
+		loadConfigWithModules(modules);
+	}).toThrow(expect.objectContaining({
+		name: ConfigError.name,
+		message: expect.stringContaining(message)
+	}));
 	expect(process.exit).not.toHaveBeenCalled();
 };
 
@@ -46,7 +55,7 @@ describe("utils", () => {
 
 	it("accepts valid module entries", () => {
 		expect(() => {
-			runCheck([
+			loadConfigWithModules([
 				{ module: "clock", position: "top_bar" },
 				{ module: "newsfeed" }
 			]);
@@ -72,28 +81,38 @@ describe("utils", () => {
 	});
 
 	it("throws when modules is not an array", () => {
-		expectConfigErrorForModules("not-an-array");
+		expectConfigErrorForModules("not-an-array", "modules must be an array");
 		expect(Log.error).not.toHaveBeenCalled();
 	});
 
 	it("throws when module field is missing or not a string", () => {
-		expectConfigErrorForModules([{ module: 123, position: "top_bar" }]);
+		expectConfigErrorForModules([{ module: 123, position: "top_bar" }], "module: must be a string");
 		expect(Log.error).not.toHaveBeenCalled();
 	});
 
 	it("warns for unknown positions without exiting", () => {
 		expect(() => {
-			runCheck([{ module: "clock", position: "made_up_region" }]);
+			loadConfigWithModules([{ module: "clock", position: "made_up_region" }]);
 		}).not.toThrow();
 		expect(process.exit).not.toHaveBeenCalled();
 		expect(Log.warn).toHaveBeenCalled();
 		expect(Log.warn.mock.calls[0][0]).toContain("uses unknown position");
 	});
 
-	it("throws syntax errors with their lint details", () => {
-		expect(() => {
-			runCheck([], "module.exports = { modules: [ };");
-		}).toThrow(/Your configuration file contains syntax errors/);
-		expect(process.exit).not.toHaveBeenCalled();
+	it("reports config lint errors before evaluating the config", () => {
+		const previousConfigurationFile = global.configuration_file;
+		const configFilename = `${process.cwd()}/tests/configs/invalid-test.js`;
+		global.configuration_file = configFilename;
+		vi.spyOn(fs, "readFileSync").mockImplementationOnce(() => "module.exports = { modules: [ };");
+
+		try {
+			expect(() => loadConfig()).toThrow(/Line 1 column 31/);
+		} finally {
+			if (previousConfigurationFile === undefined) {
+				delete global.configuration_file;
+			} else {
+				global.configuration_file = previousConfigurationFile;
+			}
+		}
 	});
 });
