@@ -410,16 +410,13 @@ Module.register("calendar", {
 				}
 			}
 
-			var transformedTitle = event.title;
+			const transformedTitle = this.transformTitle(event.title);
 
-			// Color events if custom color or eventClass are specified, transform title if required
+			// Color events if custom color or eventClass are specified
 			if (this.config.customEvents.length > 0) {
 				for (const ev in this.config.customEvents) {
 					const needle = new RegExp(this.config.customEvents[ev].keyword, "gi");
 					if (needle.test(event.title)) {
-						if (typeof this.config.customEvents[ev].transform === "object") {
-							transformedTitle = CalendarUtils.titleTransform(transformedTitle, [this.config.customEvents[ev].transform]);
-						}
 						if (typeof this.config.customEvents[ev].color !== "undefined" && this.config.customEvents[ev].color !== "") {
 							// Respect parameter ColoredSymbolOnly also for custom events
 							if (this.config.coloredText) {
@@ -686,9 +683,32 @@ Module.register("calendar", {
 		return events.slice(0, this.config.maximumEntries);
 	},
 
+	/**
+	 * Applies the title transforms of all customEvents whose keyword matches the title.
+	 * @param {string} title The original event title
+	 * @returns {string} The title as it will be displayed
+	 */
+	transformTitle (title) {
+		let transformedTitle = title;
+		for (const customEvent of this.config.customEvents) {
+			if (typeof customEvent.transform === "object" && new RegExp(customEvent.keyword, "gi").test(title)) {
+				transformedTitle = CalendarUtils.titleTransform(transformedTitle, [customEvent.transform]);
+			}
+		}
+		return transformedTitle;
+	},
+
+	/**
+	 * Checks whether the list already contains an event with the same displayed title and the same start and end time.
+	 * Titles are compared after customEvents transforms, so events that only differ by a stripped prefix are duplicates.
+	 * @param {object[]} eventList The events collected so far
+	 * @param {object} event The event to look for
+	 * @returns {boolean} True if a matching event is in the list
+	 */
 	listContainsEvent (eventList, event) {
+		const title = this.transformTitle(event.title);
 		for (const evt of eventList) {
-			if (evt.title === event.title && parseInt(evt.startDate) === parseInt(event.startDate) && parseInt(evt.endDate) === parseInt(event.endDate)) {
+			if (parseInt(evt.startDate) === parseInt(event.startDate) && parseInt(evt.endDate) === parseInt(event.endDate) && this.transformTitle(evt.title) === title) {
 				return true;
 			}
 		}
