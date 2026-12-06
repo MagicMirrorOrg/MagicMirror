@@ -27,7 +27,8 @@ const defaults = {
 	defaultModulesDir: "defaultmodules",
 	// httpHeaders used by helmet, see https://helmetjs.github.io/. You can add other/more object values by overriding this in config.js,
 	// e.g. you need to add `frameguard: false` for embedding MagicMirror in another website, see https://github.com/MagicMirrorOrg/MagicMirror/issues/2847
-	httpHeaders: { contentSecurityPolicy: false, crossOriginOpenerPolicy: false, crossOriginEmbedderPolicy: false, crossOriginResourcePolicy: false, originAgentCluster: false },
+	// `referrerPolicy: same-origin` replaces helmet's `no-referrer`, which makes browsers send `Origin: null` on same-origin form POSTs, see https://github.com/MagicMirrorOrg/MagicMirror/issues/4362
+	httpHeaders: { contentSecurityPolicy: false, crossOriginOpenerPolicy: false, crossOriginEmbedderPolicy: false, crossOriginResourcePolicy: false, originAgentCluster: false, referrerPolicy: { policy: "same-origin" } },
 
 	// properties for checking if server is alive and has same startup-timestamp, the check is per default enabled
 	// (interval 30 seconds). If startup-timestamp has changed the client reloads the magicmirror webpage.
