@@ -20,13 +20,15 @@ class CalendarFetcher {
 	 * @param {object} auth - Authentication options {method: 'basic'|'bearer', user, pass}
 	 * @param {boolean} includePastEvents - Whether to include past events
 	 * @param {boolean} selfSignedCert - Whether to accept self-signed certificates
+	 * @param {string|string[]} hideEventsDeclinedBy - Attendee email address(es); events any of them declined are not shown
 	 */
-	constructor (url, reloadInterval, excludedEvents, maximumEntries, maximumNumberOfDays, auth, includePastEvents, selfSignedCert) {
+	constructor (url, reloadInterval, excludedEvents, maximumEntries, maximumNumberOfDays, auth, includePastEvents, selfSignedCert, hideEventsDeclinedBy = []) {
 		this.url = url;
 		this.excludedEvents = excludedEvents;
 		this.maximumEntries = maximumEntries;
 		this.maximumNumberOfDays = maximumNumberOfDays;
 		this.includePastEvents = includePastEvents;
+		this.hideEventsDeclinedBy = hideEventsDeclinedBy;
 
 		this.events = [];
 		this.lastFetch = null;
@@ -72,6 +74,7 @@ class CalendarFetcher {
 
 			this.events = CalendarFetcherUtils.filterEvents(parsed, {
 				excludedEvents: this.excludedEvents,
+				hideEventsDeclinedBy: this.hideEventsDeclinedBy,
 				includePastEvents: this.includePastEvents,
 				maximumEntries: this.maximumEntries,
 				maximumNumberOfDays: this.maximumNumberOfDays

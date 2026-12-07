@@ -55,6 +55,7 @@ Module.register("calendar", {
 		},
 		broadcastEvents: true,
 		excludedEvents: [],
+		hideEventsDeclinedBy: [], // Attendee email address(es) whose declined events are hidden
 		sliceMultiDayEvents: false,
 		broadcastPastEvents: false,
 		nextDaysRelative: false,
@@ -129,6 +130,7 @@ Module.register("calendar", {
 				broadcastPastEvents: calendar.broadcastPastEvents,
 				selfSignedCert: calendar.selfSignedCert,
 				excludedEvents: calendar.excludedEvents,
+				hideEventsDeclinedBy: calendar.hideEventsDeclinedBy,
 				fetchInterval: calendar.fetchInterval
 			};
 
@@ -706,6 +708,7 @@ Module.register("calendar", {
 			id: this.identifier,
 			url: url,
 			excludedEvents: calendarConfig.excludedEvents || this.config.excludedEvents,
+			hideEventsDeclinedBy: calendarConfig.hideEventsDeclinedBy || this.config.hideEventsDeclinedBy,
 			maximumEntries: calendarConfig.maximumEntries || this.config.maximumEntries,
 			maximumNumberOfDays: calendarConfig.maximumNumberOfDays || this.config.maximumNumberOfDays,
 			pastDaysCount: calendarConfig.pastDaysCount || this.config.pastDaysCount,

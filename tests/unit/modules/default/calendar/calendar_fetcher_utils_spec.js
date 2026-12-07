@@ -453,6 +453,99 @@ END:VCALENDAR`);
 		});
 	});
 
+	describe("isDeclinedBy", () => {
+		const declined = (address) => ({ params: { PARTSTAT: "DECLINED", CN: address }, val: `mailto:${address}` });
+		const accepted = (address) => ({ params: { PARTSTAT: "ACCEPTED", CN: address }, val: `mailto:${address}` });
+
+		it("should return false when no addresses are configured", () => {
+			expect(CalendarFetcherUtils.isDeclinedBy({ attendee: declined("me@example.com") }, [])).toBe(false);
+			expect(CalendarFetcherUtils.isDeclinedBy({ attendee: declined("me@example.com") }, undefined)).toBe(false);
+		});
+
+		it("should return false when the event has no attendees", () => {
+			expect(CalendarFetcherUtils.isDeclinedBy({}, ["me@example.com"])).toBe(false);
+		});
+
+		it("should match a single attendee object (node-ical returns one object, not an array, for one ATTENDEE)", () => {
+			expect(CalendarFetcherUtils.isDeclinedBy({ attendee: declined("me@example.com") }, ["me@example.com"])).toBe(true);
+		});
+
+		it("should match within an attendee array, ignoring case and the mailto: prefix", () => {
+			const event = { attendee: [accepted("other@example.com"), { params: { PARTSTAT: "DECLINED" }, val: "MAILTO:Me@Example.com" }] };
+			expect(CalendarFetcherUtils.isDeclinedBy(event, ["me@example.com"])).toBe(true);
+		});
+
+		it("should accept a single address as a string", () => {
+			expect(CalendarFetcherUtils.isDeclinedBy({ attendee: declined("me@example.com") }, "me@example.com")).toBe(true);
+		});
+
+		it("should use the EMAIL parameter when the value is not a mailto address", () => {
+			const event = { attendee: { params: { PARTSTAT: "DECLINED", EMAIL: "me@example.com" }, val: "urn:uuid:1234" } };
+			expect(CalendarFetcherUtils.isDeclinedBy(event, ["me@example.com"])).toBe(true);
+		});
+
+		it("should not match when only another attendee declined", () => {
+			const event = { attendee: [accepted("me@example.com"), declined("other@example.com")] };
+			expect(CalendarFetcherUtils.isDeclinedBy(event, ["me@example.com"])).toBe(false);
+		});
+
+		it("should not match an attendee who has not declined", () => {
+			expect(CalendarFetcherUtils.isDeclinedBy({ attendee: accepted("me@example.com") }, ["me@example.com"])).toBe(false);
+		});
+	});
+
+	describe("filterEvents with hideEventsDeclinedBy", () => {
+		// A daily series starting tomorrow; the second occurrence is overridden and declined by me@example.com.
+		const tomorrow = moment().add(1, "days").startOf("day").add(10, "hours");
+		const fmt = (m) => m.clone().utc().format("YYYYMMDDTHHmmss[Z]");
+		const ics = (seriesPartstat) => [
+			"BEGIN:VCALENDAR",
+			"BEGIN:VEVENT",
+			`DTSTART:${fmt(tomorrow)}`,
+			`DTEND:${fmt(tomorrow.clone().add(1, "hours"))}`,
+			"RRULE:FREQ=DAILY;COUNT=3",
+			"UID:declined-series@test",
+			"SUMMARY:Daily Sync",
+			`ATTENDEE;PARTSTAT=${seriesPartstat};CN=me@example.com:mailto:me@example.com`,
+			"ATTENDEE;PARTSTAT=ACCEPTED;CN=other@example.com:mailto:other@example.com",
+			"END:VEVENT",
+			"BEGIN:VEVENT",
+			`DTSTART:${fmt(tomorrow.clone().add(1, "days"))}`,
+			`DTEND:${fmt(tomorrow.clone().add(1, "days").add(1, "hours"))}`,
+			`RECURRENCE-ID:${fmt(tomorrow.clone().add(1, "days"))}`,
+			"UID:declined-series@test",
+			"SUMMARY:Daily Sync",
+			"ATTENDEE;PARTSTAT=DECLINED;CN=me@example.com:mailto:me@example.com",
+			"ATTENDEE;PARTSTAT=ACCEPTED;CN=other@example.com:mailto:other@example.com",
+			"END:VEVENT",
+			"END:VCALENDAR"
+		].join("\r\n");
+
+		it("should show declined events when the option is not set", () => {
+			const result = CalendarFetcherUtils.filterEvents(parseICS(ics("ACCEPTED")), defaultConfig);
+			expect(result).toHaveLength(3);
+		});
+
+		it("should hide only the single occurrence that was declined", () => {
+			const result = CalendarFetcherUtils.filterEvents(parseICS(ics("ACCEPTED")), { ...defaultConfig, hideEventsDeclinedBy: ["me@example.com"] });
+			expect(result).toHaveLength(2);
+			expect(result.map((event) => moment(Number(event.startDate)).format("YYYY-MM-DD"))).toEqual([
+				tomorrow.format("YYYY-MM-DD"),
+				tomorrow.clone().add(2, "days").format("YYYY-MM-DD")
+			]);
+		});
+
+		it("should hide every occurrence when the whole series was declined", () => {
+			const result = CalendarFetcherUtils.filterEvents(parseICS(ics("DECLINED")), { ...defaultConfig, hideEventsDeclinedBy: "me@example.com" });
+			expect(result).toHaveLength(0);
+		});
+
+		it("should keep events declined by someone not listed", () => {
+			const result = CalendarFetcherUtils.filterEvents(parseICS(ics("ACCEPTED")), { ...defaultConfig, hideEventsDeclinedBy: ["other@example.com"] });
+			expect(result).toHaveLength(3);
+		});
+	});
+
 	describe("unwrapParameterValue", () => {
 		it("should return the val of a ParameterValue object", () => {
 			expect(CalendarFetcherUtils.unwrapParameterValue({ val: "Text", params: { LANGUAGE: "de" } })).toBe("Text");

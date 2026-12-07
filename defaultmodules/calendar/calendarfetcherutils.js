@@ -33,6 +33,32 @@ const CalendarFetcherUtils = {
 	},
 
 	/**
+	 * Determine whether one of the given attendees has declined the event (PARTSTAT=DECLINED).
+	 * @param {object} event The event (or recurrence instance) from node-ical.
+	 * @param {string|string[]} addresses Attendee email address(es) to check, compared case-insensitively.
+	 * @returns {boolean} True if any of the addresses is an attendee who declined the event.
+	 */
+	isDeclinedBy (event, addresses) {
+		const wanted = [].concat(addresses || []).map((address) => String(address).trim().toLowerCase()).filter(Boolean);
+		if (wanted.length === 0 || !event.attendee) {
+			return false;
+		}
+
+		return [].concat(event.attendee).some((attendee) => {
+			if (!attendee || typeof attendee !== "object" || !attendee.params) {
+				return false;
+			}
+			if (String(attendee.params.PARTSTAT).toUpperCase() !== "DECLINED") {
+				return false;
+			}
+			const emails = [attendee.val, attendee.params.EMAIL]
+				.filter((value) => typeof value === "string")
+				.map((value) => value.replace(/^mailto:/i, "").trim().toLowerCase());
+			return emails.some((email) => wanted.includes(email));
+		});
+	},
+
+	/**
 	 * Get local timezone.
 	 * This method makes it easier to test if different timezones cause problems by changing this implementation.
 	 * @returns {string} timezone
@@ -129,6 +155,11 @@ const CalendarFetcherUtils = {
 				}
 
 				if (CalendarFetcherUtils.timeFilterApplies(now, endMoment, eventFilterUntil)) {
+					continue;
+				}
+
+				// Checked per instance, because a single occurrence can be declined on its own.
+				if (CalendarFetcherUtils.isDeclinedBy(instanceEvent, config.hideEventsDeclinedBy)) {
 					continue;
 				}
 

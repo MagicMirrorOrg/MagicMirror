@@ -14,7 +14,8 @@ const makeFetcher = (options = {}) => new CalendarFetcher(
 	options.maximumNumberOfDays ?? 365,
 	options.auth ?? null,
 	options.includePastEvents ?? false,
-	options.selfSignedCert ?? false
+	options.selfSignedCert ?? false,
+	options.hideEventsDeclinedBy ?? []
 );
 
 // Triggers a fetch and resolves once the fetcher finishes (success or error).
@@ -55,6 +56,23 @@ describe("CalendarFetcher", () => {
 			// 304 Not Modified has an empty body: events must be preserved
 			await emitResponse(fetcher, new Response(null, { status: 304 }));
 			expect(fetcher.events).toHaveLength(1);
+		});
+	});
+
+	describe("hideEventsDeclinedBy", () => {
+		it("passes the configured addresses through to event filtering", async () => {
+			const declinedICS = futureEventICS().replace(
+				"SUMMARY:Future Event",
+				"SUMMARY:Future Event\r\nATTENDEE;PARTSTAT=DECLINED;CN=me@example.com:mailto:me@example.com"
+			);
+
+			const showing = makeFetcher();
+			await emitResponse(showing, new Response(declinedICS, { status: 200 }));
+			expect(showing.events).toHaveLength(1);
+
+			const hiding = makeFetcher({ hideEventsDeclinedBy: ["me@example.com"] });
+			await emitResponse(hiding, new Response(declinedICS, { status: 200 }));
+			expect(hiding.events).toHaveLength(0);
 		});
 	});
 
@@ -113,12 +131,13 @@ describe("CalendarFetcher", () => {
 		it("passes configured filter options to CalendarFetcherUtils.filterEvents", async () => {
 			const excludedEvents = ["Do not show me"];
 			const filterSpy = vi.spyOn(CalendarFetcherUtils, "filterEvents");
-			const fetcher = makeFetcher({ excludedEvents, maximumEntries: 7, maximumNumberOfDays: 30, includePastEvents: true });
+			const fetcher = makeFetcher({ excludedEvents, maximumEntries: 7, maximumNumberOfDays: 30, includePastEvents: true, hideEventsDeclinedBy: ["me@example.com"] });
 
 			await emitResponse(fetcher, new Response(futureEventICS(), { status: 200 }));
 
 			expect(filterSpy).toHaveBeenCalledWith(expect.any(Object), {
 				excludedEvents,
+				hideEventsDeclinedBy: ["me@example.com"],
 				includePastEvents: true,
 				maximumEntries: 7,
 				maximumNumberOfDays: 30
