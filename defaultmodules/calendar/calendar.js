@@ -412,16 +412,11 @@ Module.register("calendar", {
 				}
 			}
 
-			var transformedTitle = event.title;
-
-			// Color events if custom color or eventClass are specified, transform title if required
+			// Color events if custom color or eventClass are specified
 			if (this.config.customEvents.length > 0) {
 				for (const ev in this.config.customEvents) {
 					const needle = new RegExp(this.config.customEvents[ev].keyword, "gi");
 					if (needle.test(event.title)) {
-						if (typeof this.config.customEvents[ev].transform === "object") {
-							transformedTitle = CalendarUtils.titleTransform(transformedTitle, [this.config.customEvents[ev].transform]);
-						}
 						if (typeof this.config.customEvents[ev].color !== "undefined" && this.config.customEvents[ev].color !== "") {
 							// Respect parameter ColoredSymbolOnly also for custom events
 							if (this.config.coloredText) {
@@ -439,7 +434,7 @@ Module.register("calendar", {
 				}
 			}
 
-			titleWrapper.innerHTML = CalendarUtils.shorten(transformedTitle, this.config.maxTitleLength, this.config.wrapEvents, this.config.maxTitleLines) + repeatingCountTitle;
+			titleWrapper.innerHTML = CalendarUtils.shorten(event.displayTitle, this.config.maxTitleLength, this.config.wrapEvents, this.config.maxTitleLines) + repeatingCountTitle;
 
 			const titleClass = this.titleClassForUrl(event.url);
 
@@ -585,6 +580,8 @@ Module.register("calendar", {
 					// do not add the current event, skip it
 					continue;
 				}
+				// The title as shown on screen; event.title stays untouched so customEvents keywords keep matching the original
+				event.displayTitle = this.transformTitle(event.title);
 				if (limitNumberOfEntries) {
 					if (eventEndDateMoment.isBefore(maxPastDaysCompare)) {
 						continue;
@@ -623,6 +620,7 @@ Module.register("calendar", {
 						slice.startDate = sliceStart.format("x");
 						slice.endDate = isLastSlice ? event.endDate : nextMidnight.clone().subtract(1, "millisecond").format("x");
 						slice.title = `${event.title} (${dayNumber}/${dayCount})`;
+						slice.displayTitle = `${event.displayTitle} (${dayNumber}/${dayCount})`;
 						this.setRelativeDayFlags(slice, sliceStart, now);
 						splitEvents.push(slice);
 
@@ -688,9 +686,31 @@ Module.register("calendar", {
 		return events.slice(0, this.config.maximumEntries);
 	},
 
+	/**
+	 * Applies the title transforms of all customEvents whose keyword matches the title.
+	 * @param {string} title The original event title
+	 * @returns {string} The title as it will be displayed
+	 */
+	transformTitle (title) {
+		let transformedTitle = title;
+		for (const customEvent of this.config.customEvents) {
+			if (typeof customEvent.transform === "object" && new RegExp(customEvent.keyword, "gi").test(title)) {
+				transformedTitle = CalendarUtils.titleTransform(transformedTitle, [customEvent.transform]);
+			}
+		}
+		return transformedTitle;
+	},
+
+	/**
+	 * Checks whether the list already contains an event with the same displayed title and the same start and end time.
+	 * Compares displayTitle (set in createEventList), so events that only differ by a prefix stripped by customEvents are duplicates.
+	 * @param {object[]} eventList The events collected so far
+	 * @param {object} event The event to look for
+	 * @returns {boolean} True if a matching event is in the list
+	 */
 	listContainsEvent (eventList, event) {
 		for (const evt of eventList) {
-			if (evt.title === event.title && parseInt(evt.startDate) === parseInt(event.startDate) && parseInt(evt.endDate) === parseInt(event.endDate)) {
+			if (evt.displayTitle === event.displayTitle && parseInt(evt.startDate) === parseInt(event.startDate) && parseInt(evt.endDate) === parseInt(event.endDate)) {
 				return true;
 			}
 		}
