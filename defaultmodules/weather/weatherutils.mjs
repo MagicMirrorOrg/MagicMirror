@@ -159,7 +159,7 @@ const WeatherUtils = {
 			HI = ROTHFUSZ_HI;
 
 			if (humidity < 13 && tempInF > 80 && tempInF < 112) {
-				const ADJUSTMENT = ((13 - humidity) / 4) * Math.pow(Math.abs(17 - (tempInF - 95)), 0.5) / 17; // sqrt Teil
+				const ADJUSTMENT = ((13 - humidity) / 4) * Math.sqrt((17 - Math.abs(tempInF - 95)) / 17);
 				HI = HI - ADJUSTMENT;
 			} else if (humidity > 85 && tempInF > 80 && tempInF < 87) {
 				const ADJUSTMENT = ((humidity - 85) / 10) * ((87 - tempInF) / 5);
