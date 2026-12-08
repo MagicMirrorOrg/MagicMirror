@@ -410,8 +410,6 @@ Module.register("calendar", {
 				}
 			}
 
-			const transformedTitle = this.transformTitle(event.title);
-
 			// Color events if custom color or eventClass are specified
 			if (this.config.customEvents.length > 0) {
 				for (const ev in this.config.customEvents) {
@@ -434,7 +432,7 @@ Module.register("calendar", {
 				}
 			}
 
-			titleWrapper.innerHTML = CalendarUtils.shorten(transformedTitle, this.config.maxTitleLength, this.config.wrapEvents, this.config.maxTitleLines) + repeatingCountTitle;
+			titleWrapper.innerHTML = CalendarUtils.shorten(event.displayTitle, this.config.maxTitleLength, this.config.wrapEvents, this.config.maxTitleLines) + repeatingCountTitle;
 
 			const titleClass = this.titleClassForUrl(event.url);
 
@@ -580,6 +578,8 @@ Module.register("calendar", {
 					// do not add the current event, skip it
 					continue;
 				}
+				// The title as shown on screen; event.title stays untouched so customEvents keywords keep matching the original
+				event.displayTitle = this.transformTitle(event.title);
 				if (limitNumberOfEntries) {
 					if (eventEndDateMoment.isBefore(maxPastDaysCompare)) {
 						continue;
@@ -618,6 +618,7 @@ Module.register("calendar", {
 						slice.startDate = sliceStart.format("x");
 						slice.endDate = isLastSlice ? event.endDate : nextMidnight.clone().subtract(1, "millisecond").format("x");
 						slice.title = `${event.title} (${dayNumber}/${dayCount})`;
+						slice.displayTitle = `${event.displayTitle} (${dayNumber}/${dayCount})`;
 						this.setRelativeDayFlags(slice, sliceStart, now);
 						splitEvents.push(slice);
 
@@ -700,15 +701,14 @@ Module.register("calendar", {
 
 	/**
 	 * Checks whether the list already contains an event with the same displayed title and the same start and end time.
-	 * Titles are compared after customEvents transforms, so events that only differ by a stripped prefix are duplicates.
+	 * Compares displayTitle (set in createEventList), so events that only differ by a prefix stripped by customEvents are duplicates.
 	 * @param {object[]} eventList The events collected so far
 	 * @param {object} event The event to look for
 	 * @returns {boolean} True if a matching event is in the list
 	 */
 	listContainsEvent (eventList, event) {
-		const title = this.transformTitle(event.title);
 		for (const evt of eventList) {
-			if (parseInt(evt.startDate) === parseInt(event.startDate) && parseInt(evt.endDate) === parseInt(event.endDate) && this.transformTitle(evt.title) === title) {
+			if (evt.displayTitle === event.displayTitle && parseInt(evt.startDate) === parseInt(event.startDate) && parseInt(evt.endDate) === parseInt(event.endDate)) {
 				return true;
 			}
 		}
