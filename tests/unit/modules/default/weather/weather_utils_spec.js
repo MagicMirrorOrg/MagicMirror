@@ -57,6 +57,13 @@ describe("Weather utils tests", () => {
 		it("should return a calculated feelsLike info (positive value)", () => {
 			expect(WeatherUtils.calculateFeelsLike(30, 0, 60)).toBe(32.832032277777756);
 		});
+
+		it("should apply the low humidity heat index adjustment", () => {
+			// Reference values: MetPy heat_index (NWS Rothfusz regression with the RH < 13% adjustment)
+			expect(WeatherUtils.calculateFeelsLike(35, 0, 10)).toBeCloseTo(31.9164, 4);
+			expect(WeatherUtils.calculateFeelsLike(35, 0, 5)).toBeCloseTo(31.2093, 4);
+			expect(WeatherUtils.calculateFeelsLike(38, 0, 8)).toBeCloseTo(34.3229, 4);
+		});
 	});
 
 	describe("precipitationUnit conversion", () => {
