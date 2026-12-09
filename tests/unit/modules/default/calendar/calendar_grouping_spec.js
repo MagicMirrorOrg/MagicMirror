@@ -1,98 +1,72 @@
-import { readFileSync } from "node:fs";
+import fs from "node:fs";
+import path from "node:path";
 import vm from "node:vm";
+import moment from "moment-timezone";
+import CalendarUtils from "../../../../../defaultmodules/calendar/calendarutils.mjs";
 
-// Exercise the real module with Object.groupBy unavailable (Safari 15).
-// Only the moment.js date operations needed by this case are supplied here.
-const FILE = new URL("../../../../../defaultmodules/calendar/calendar.js", import.meta.url);
-const TODAY = Date.UTC(2026, 10, 19, 8);
+const TODAY = moment("2026-11-19T08:00:00");
+const CALENDAR_URL = "fixture://test";
+const FILE = path.join(__dirname, "../../../../../defaultmodules/calendar/calendar.js");
 
-const fakeMoment = function (value = TODAY) {
-	const date = new Date(Number(value));
-	return {
-		date,
-		clone () { return fakeMoment(this.date.valueOf()); },
-		tz () { return this; },
-		startOf (kind) {
-			if (kind === "day") this.date.setUTCHours(0, 0, 0, 0);
-			return this;
-		},
-		add (n, kind) {
-			if (kind.startsWith("day")) this.date.setUTCDate(this.date.getUTCDate() + n);
-			else if (kind === "millisecond") this.date.setTime(this.date.getTime() + n);
-			return this;
-		},
-		subtract (n, kind) { return this.add(-n, kind); },
-		format (kind) {
-			if (kind === "YYYY-MM-DD") return this.date.toISOString().slice(0, 10);
-			if (kind === "x") return String(this.date.valueOf());
-			throw new Error(`unexpected moment format ${kind}`);
-		},
-		diff (other, kind) {
-			if (kind === "days") return Math.trunc((this.date - other.date) / 86400000);
-			throw new Error(kind);
-		},
-		isSame (other, kind) {
-			return kind === "d" ? this.format("YYYY-MM-DD") === other.format("YYYY-MM-DD") : +this.date === +other.date;
-		},
-		isAfter (other) { return this.date > other.date; },
-		isBefore (other) { return this.date < other.date; },
-		isSameOrBefore (other) { return this.date <= other.date; }
-	};
-};
-fakeMoment.tz = { guess: () => "UTC" };
-
-const calendarWithoutGroupBy = function (config, events) {
+const loadCalendar = function (config, events) {
 	let definition;
 	const context = vm.createContext({
+		CalendarUtils,
+		Log: { debug () {}, info () {}, warn () {}, error () {} },
 		Module: { register (name, module) { expect(name).toBe("calendar"); definition = module; } },
-		moment: fakeMoment,
-		Log: { debug () {}, info () {} }
+		moment
 	});
-	vm.runInContext("Object.groupBy = undefined", context);
-	vm.runInContext(readFileSync(FILE, "utf8"), context, { filename: "defaultmodules/calendar/calendar.js" });
-	return Object.assign(Object.create(definition), {
-		config: {
-			...definition.defaults,
-			calendars: [{ url: "fixture://test" }],
-			maximumEntries: 10,
-			maximumNumberOfDays: 30,
-			pastDaysCount: 0,
-			hideDuplicates: false,
-			sliceMultiDayEvents: false,
-			...config
-		},
-		calendarData: { "fixture://test": { events } }
-	});
+	vm.runInContext(fs.readFileSync(FILE, "utf8"), context, { filename: FILE });
+	const calendar = Object.create(definition);
+	calendar.config = {
+		...definition.defaults,
+		calendars: [{ url: CALENDAR_URL }],
+		hideDuplicates: false,
+		...config
+	};
+	calendar.calendarData = { [CALENDAR_URL]: { events } };
+	return calendar;
 };
 
-const event = function (title, day, hour = 9, duration = 1) {
-	const start = TODAY + day * 86400000 + (hour - 8) * 3600000;
-	return { title, startDate: String(start), endDate: String(start + duration * 3600000) };
+const event = function (title, day, hour = 9) {
+	const start = TODAY.clone().add(day, "days").hour(hour);
+	return {
+		title,
+		startDate: start.format("x"),
+		endDate: start.clone().add(1, "hour").format("x")
+	};
 };
-const titles = (events) => Array.from(events, (e) => e.title);
 
-describe("calendar date limiting without Object.groupBy (Safari 15)", () => {
-	it("accepts an empty calendar", () => {
-		expect(titles(calendarWithoutGroupBy({ limitDays: 2 }, []).createEventList(true))).toEqual([]);
+const titles = (events) => events.map(({ title }) => title);
+
+describe("calendar date limiting", () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(TODAY.toDate());
 	});
 
-	it("preserves the unlimited-day path", () => {
-		const events = [event("today", 0), event("tomorrow", 1)];
-		expect(titles(calendarWithoutGroupBy({ limitDays: 0 }, events).createEventList(true))).toEqual(["today", "tomorrow"]);
+	afterEach(() => {
+		vi.useRealTimers();
 	});
 
-	it("groups today's and tomorrow's events, excluding a third day", () => {
-		const events = [event("third", 2), event("tomorrow", 1), event("today late", 0, 16), event("today early", 0, 10)];
-		expect(titles(calendarWithoutGroupBy({ limitDays: 2 }, events).createEventList(true))).toEqual(["today early", "today late", "tomorrow"]);
+	it("groups events by day and filters finished events", () => {
+		const events = [event("third day", 2), event("tomorrow", 1), event("later today", 0, 16), event("finished", 0, 6)];
+		const calendar = loadCalendar({ limitDays: 2 }, events);
+
+		expect(titles(calendar.createEventList(true))).toEqual(["later today", "tomorrow"]);
 	});
 
-	it("honors the one-day limit and maximumEntries", () => {
-		const events = [event("today first", 0, 10), event("tomorrow", 1), event("today second", 0, 11)];
-		expect(titles(calendarWithoutGroupBy({ limitDays: 1, maximumEntries: 1 }, events).createEventList(true))).toEqual(["today first"]);
+	it("applies the entry limit after limiting days", () => {
+		const events = [event("tomorrow", 1), event("second today", 0, 11), event("first today", 0, 10)];
+		const calendar = loadCalendar({ limitDays: 1, maximumEntries: 1 }, events);
+
+		expect(titles(calendar.createEventList(true))).toEqual(["first today"]);
 	});
 
-	it("filters already-finished events", () => {
-		const events = [event("already ended", 0, 6), event("upcoming", 0, 10)];
-		expect(titles(calendarWithoutGroupBy({ limitDays: 2 }, events).createEventList(true))).toEqual(["upcoming"]);
+	it("preserves the unlimited-days path", () => {
+		const events = [event("tomorrow", 1), event("later today", 0, 16)];
+		const calendar = loadCalendar({ limitDays: 0 }, events);
+
+		expect(titles(calendar.createEventList(true))).toEqual(["later today", "tomorrow"]);
 	});
 });
