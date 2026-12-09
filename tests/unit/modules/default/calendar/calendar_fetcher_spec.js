@@ -44,6 +44,7 @@ const futureEventICS = () => {
 describe("CalendarFetcher", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
+		vi.useRealTimers();
 	});
 
 	describe("304 handling", () => {
@@ -117,14 +118,17 @@ describe("CalendarFetcher", () => {
 		});
 
 		it("shouldRefetch respects reload interval boundaries", () => {
+			vi.useFakeTimers({ toFake: ["Date"] });
+			vi.setSystemTime(new Date("2026-12-09T10:00:00Z"));
 			const fetcher = makeFetcher();
 
 			expect(fetcher.shouldRefetch()).toBe(true);
 
-			fetcher.lastFetch = Date.now() - 59999;
+			fetcher.lastFetch = Date.now();
+			vi.advanceTimersByTime(59999);
 			expect(fetcher.shouldRefetch()).toBe(false);
 
-			fetcher.lastFetch = Date.now() - 60000;
+			vi.advanceTimersByTime(1);
 			expect(fetcher.shouldRefetch()).toBe(true);
 		});
 
