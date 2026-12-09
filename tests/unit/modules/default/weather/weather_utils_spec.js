@@ -158,6 +158,23 @@ describe("Weather utils tests", () => {
 			expect("feelsLikeTemp" in result).toBe(false);
 		});
 
+		it("should keep missing (null) values as null", () => {
+			const result = WeatherUtils.convertWeatherObjectToImperial({
+				temperature: 20,
+				feelsLikeTemp: null,
+				minTemperature: null,
+				maxTemperature: null,
+				precipitationAmount: null,
+				windSpeed: null
+			});
+			expect(result.temperature).toBe(68);
+			expect(result.feelsLikeTemp).toBeNull();
+			expect(result.minTemperature).toBeNull();
+			expect(result.maxTemperature).toBeNull();
+			expect(result.precipitationAmount).toBeNull();
+			expect(result.windSpeed).toBeNull();
+		});
+
 		it("should not mutate the original object", () => {
 			const input = { temperature: 20 };
 			WeatherUtils.convertWeatherObjectToImperial(input);
