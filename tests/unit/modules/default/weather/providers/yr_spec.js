@@ -163,6 +163,39 @@ describe("YrProvider", () => {
 			expect(result.sunset).toBeInstanceOf(Date);
 			expect(result.sunset.getTime()).toBeGreaterThan(result.sunrise.getTime());
 		});
+
+		it("should match stellar data when the solar day interval starts on the previous UTC date", async () => {
+			// Actual sunrise 3.0 response for Oslo on 2026-02-06: the interval starts on the previous UTC date
+			server.use(
+				http.get(({ request }) => request.url.includes("/sunrise/"), () => {
+					return HttpResponse.json({
+						when: { interval: ["2026-02-05T23:17:00Z", "2026-02-06T23:31:00Z"] },
+						properties: {
+							sunrise: { time: "2026-02-06T08:18+01:00" },
+							sunset: { time: "2026-02-06T16:44+01:00" }
+						}
+					});
+				})
+			);
+
+			const provider = new YrProvider({
+				lat: 59.91,
+				lon: 10.72,
+				type: "current"
+			});
+
+			const dataPromise = new Promise((resolve) => {
+				provider.setCallbacks(resolve, vi.fn());
+			});
+
+			await provider.initialize();
+			provider.start();
+
+			const result = await dataPromise;
+
+			expect(result.sunrise).toEqual(new Date("2026-02-06T07:18:00Z"));
+			expect(result.sunset).toEqual(new Date("2026-02-06T15:44:00Z"));
+		});
 	});
 
 	describe("Forecast Parsing", () => {
