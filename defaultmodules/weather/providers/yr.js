@@ -85,7 +85,9 @@ class YrProvider extends WeatherProvider {
 				if (data && data.properties) {
 					this.stellarData = [
 						{
-							date: data.when.interval[0], // ISO date string
+							// The requested local date (YYYY-MM-DD). when.interval[0] is the UTC start of the
+							// solar day, which falls on the previous date for locations east of Greenwich.
+							date: today,
 							sunrise: data.properties.sunrise,
 							sunset: data.properties.sunset
 						}
