@@ -658,33 +658,19 @@ Module.register("calendar", {
 		}
 
 		/*
-		 * Limit the number of days displayed
-		 * If limitDays is set > 0, limit display to that number of days
+		 * Keep unfinished events whose start falls within the configured number
+		 * of calendar days, counting today as the first day.
 		 */
-		if (this.config.limitDays > 0 && events.length > 0) { // watch out for initial display before events arrive from helper
-			// Group all events by date, events on the same date will be in a list with the key being the date.
-			const eventsByDate = Object.create(null);
-			for (const event of events) {
-				const day = this.timestampToMoment(event.startDate).format("YYYY-MM-DD");
-				(eventsByDate[day] ??= []).push(event);
-			}
-			const newEvents = [];
-			const currentDate = moment();
-			let daysCollected = 0;
-
-			while (daysCollected < this.config.limitDays) {
-				const dateStr = currentDate.format("YYYY-MM-DD");
-				// Check if there are events on the currentDate
-				if (eventsByDate[dateStr] && eventsByDate[dateStr].length > 0) {
-					// If there are any events today then get all those events and select the currently active events and the events that are starting later in the day.
-					newEvents.push(...eventsByDate[dateStr].filter((ev) => this.timestampToMoment(ev.endDate).isAfter(moment())));
-				}
-				// Increment the daysCollected by one to ensure the while loop does not get stuck.
-				daysCollected++;
-				// Search for the next day
-				currentDate.add(1, "day");
-			}
-			events = newEvents;
+		if (this.config.limitDays > 0 && events.length > 0) {
+			const rangeStart = now.clone().startOf("day");
+			const rangeEnd = rangeStart.clone().add(this.config.limitDays, "days");
+			events = events.filter((event) => {
+				const eventStart = this.timestampToMoment(event.startDate);
+				const eventEnd = this.timestampToMoment(event.endDate);
+				const startsWithinRange = eventStart.isSameOrAfter(rangeStart) && eventStart.isBefore(rangeEnd);
+				const isUnfinished = eventEnd.isAfter(now);
+				return startsWithinRange && isUnfinished;
+			});
 		}
 		Log.info(`[calendar] slicing events total maxCount=${this.config.maximumEntries}`);
 		return events.slice(0, this.config.maximumEntries);

@@ -28,12 +28,12 @@ const loadCalendar = function (config, events) {
 	return calendar;
 };
 
-const event = function (title, day, hour = 9) {
+const event = function (title, day, hour = 9, duration = 1) {
 	const start = TODAY.clone().add(day, "days").hour(hour);
 	return {
 		title,
 		startDate: start.format("x"),
-		endDate: start.clone().add(1, "hour").format("x")
+		endDate: start.clone().add(duration, "hours").format("x")
 	};
 };
 
@@ -49,8 +49,14 @@ describe("calendar date limiting", () => {
 		vi.useRealTimers();
 	});
 
-	it("groups events by day and filters finished events", () => {
-		const events = [event("third day", 2), event("tomorrow", 1), event("later today", 0, 16), event("finished", 0, 6)];
+	it("keeps only unfinished events starting inside the day range", () => {
+		const events = [
+			event("before range", -1, 23, 10),
+			event("finished", 0, 6),
+			event("later today", 0, 16),
+			event("tomorrow", 1),
+			event("after range", 2, 0)
+		];
 		const calendar = loadCalendar({ limitDays: 2 }, events);
 
 		expect(titles(calendar.createEventList(true))).toEqual(["later today", "tomorrow"]);
