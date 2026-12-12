@@ -80,7 +80,7 @@ const startModules = async () => {
  * @returns {object[]} module data as configured in config
  */
 const getAllModules = () => {
-	const AllModules = globalThis.config.modules.filter((module) => (module.module !== undefined) && (MM.getAvailableModulePositions.indexOf(module.position) > -1 || typeof (module.position) === "undefined"));
+	const AllModules = globalThis.config.modules.filter((module) => (module.module !== undefined) && (globalThis.config.modulePositions.indexOf(module.position) > -1 || typeof (module.position) === "undefined"));
 	return AllModules;
 };
 

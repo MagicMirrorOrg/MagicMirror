@@ -12,7 +12,6 @@ import { getConfigFilePath } from "#server_functions";
 const modulePositions = []; // will get list from index.html
 const regionRegEx = /"region ([^"]*)/i;
 const indexFileName = "index.html";
-const discoveredPositionsJSFilename = "js/positions.js";
 const linter = new Linter();
 
 class ConfigError extends Error {
@@ -65,12 +64,6 @@ const getModulePositions = () => {
 				}
 			}
 		});
-		try {
-			fs.writeFileSync(discoveredPositionsJSFilename, `const modulePositions=${JSON.stringify(modulePositions)};\nglobalThis.modulePositions = modulePositions;`);
-		}
-		catch {
-			Log.error("unable to write js/positions.js with the discovered module positions\nmake the MagicMirror/js folder writeable by the user starting MagicMirror");
-		}
 	}
 	// return the list to the caller
 	return modulePositions;
@@ -171,6 +164,10 @@ const loadConfig = () => {
 		if (Object.keys(configObj.fullConf).length === 0) {
 			Log.error("WARNING! Config file appears empty, maybe missing module.exports last line?");
 		}
+
+		configObj.fullConf.modulePositions = getModulePositions();
+		configObj.redactedConf.modulePositions = configObj.fullConf.modulePositions;
+
 		validateModulePositions(configObj.fullConf);
 		checkDeprecatedOptions(configObj.fullConf);
 
@@ -288,4 +285,4 @@ const validateModulePositions = (data) => {
 	Log.info(styleText("green", "Your modules structure configuration doesn't contain errors :)"));
 };
 
-export { loadConfig, getModulePositions, moduleHasValidPosition, ConfigError };
+export { loadConfig, moduleHasValidPosition, ConfigError };

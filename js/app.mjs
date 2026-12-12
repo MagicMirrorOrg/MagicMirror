@@ -7,7 +7,7 @@ import { Agent, setGlobalDispatcher } from "undici";
 import packageJson from "../package.json" with { type: "json" };
 import Log from "./logger.js";
 import Server from "./server.mjs";
-import { ConfigError, loadConfig, getModulePositions, moduleHasValidPosition } from "./utils.mjs";
+import { ConfigError, loadConfig, moduleHasValidPosition } from "./utils.mjs";
 import { getEnvVarsAsObj } from "#server_functions";
 // global absolute root path
 global.root_path = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -256,9 +256,6 @@ class App {
 					Log.warn("WARNING! Your custom css file is currently located in the css folder. Please move it to the config folder!");
 				}
 			}
-
-			// get the used module positions
-			getModulePositions();
 
 			const modules = [];
 			for (const module of config.modules) {
