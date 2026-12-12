@@ -101,7 +101,7 @@
 		"nunjucks": "^3.2.4",
 		"socket.io": "^4.8.4",
 		"suncalc": "^2.1.4",
-		"systeminformation": "^5.33.23",
+		"systeminformation": "^6.0.0",
 		"undici": "^8.12.4",
 		"weathericons": "^2.1.0"
 	},
