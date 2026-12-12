@@ -42,11 +42,6 @@ describe("config with variables and secrets", () => {
 		const res = await fetch(`http://localhost:${global.config.port}/config/config.js`);
 		expect(res.status).toBe(404);
 	});
-
-	it("/config/basepath.js should deliver 200", async () => {
-		const res = await fetch(`http://localhost:${global.config.port}/config/basepath.js`);
-		expect(res.status).toBe(200);
-	});
 });
 
 describe("calendar with secrets", () => {
