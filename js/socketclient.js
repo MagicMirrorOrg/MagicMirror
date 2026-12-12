@@ -1,6 +1,8 @@
 import "./logger.js";
-// basepath.js is generated from the active config before the browser is served.
-import "../config/basepath.js";
+
+if (!globalThis.config?.basePath) {
+	globalThis.config = { basePath: location.pathname.replace(/[^/]*$/, "") };
+}
 
 // The Socket.IO client bundle is served under the configured base path, e.g.
 // behind a reverse proxy that mounts MagicMirror at a sub-path.

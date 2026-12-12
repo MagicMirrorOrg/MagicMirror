@@ -171,13 +171,6 @@ const loadConfig = () => {
 		validateModulePositions(configObj.fullConf);
 		checkDeprecatedOptions(configObj.fullConf);
 
-		try {
-			const cfg = `globalThis.config = { basePath: "${configObj.fullConf.basePath}"};`;
-			fs.writeFileSync(`${global.root_path}/config/basepath.js`, cfg, "utf-8");
-		} catch (error) {
-			Log.error(`Could not write config/basepath.js file: ${error.message}`);
-		}
-
 		return configObj;
 
 	} catch (error) {
