@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mem, osInfo, system, time, versions } from "systeminformation";
+import { cpuTemperature, mem, osInfo, system, time, versions } from "systeminformation";
 import mmPackage from "../package.json" with { type: "json" };
 import Log from "./logger.js";
 
@@ -31,6 +31,7 @@ const logSystemInformation = async () => {
 		const memoryData = await mem();
 		const osData = await osInfo();
 		const systemData = await system();
+		const temperatureData = await cpuTemperature();
 		const timeData = await time();
 		const versionData = await versions("node,npm,pm2");
 
@@ -48,7 +49,7 @@ const logSystemInformation = async () => {
 			`- ENV:      XDG_SESSION_TYPE: ${process.env.XDG_SESSION_TYPE}; MM_CONFIG_FILE: ${process.env.MM_CONFIG_FILE}`,
 			`            WAYLAND_DISPLAY:  ${process.env.WAYLAND_DISPLAY}; DISPLAY: ${process.env.DISPLAY}; ELECTRON_ENABLE_GPU: ${process.env.ELECTRON_ENABLE_GPU}`,
 			`- RAM:      total: ${totalRam} MB; free: ${freeRam} MB; used: ${usedRam} MB`,
-			`- OTHERS:   uptime: ${Math.floor(timeData.uptime / 60)} minutes; timeZone: ${timeData.timezoneName}`
+			`- OTHERS:   uptime: ${Math.floor(timeData.uptime / 60)} minutes; timeZone: ${timeData.timezoneName}; cpuTemp: ${temperatureData.max ?? temperatureData.main ?? "n/a"} C; displayServer: ${osData.displayServer}`
 		].join("\n");
 
 		Log.info(systemDataString);
