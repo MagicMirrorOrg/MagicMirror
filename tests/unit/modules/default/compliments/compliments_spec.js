@@ -149,4 +149,16 @@ describe("Compliments module", () => {
 			});
 		});
 	});
+
+	describe("getRandomCompliment", () => {
+		it("should cycle through the compliments in order when random is false", () => {
+			complimentsModule.config.random = false;
+			complimentsModule.lastIndexUsed = -1;
+			complimentsModule.complimentArray = vi.fn(() => ["first", "second", "third"]);
+
+			const shown = Array.from({ length: 7 }, () => complimentsModule.getRandomCompliment());
+
+			expect(shown).toEqual(["first", "second", "third", "first", "second", "third", "first"]);
+		});
+	});
 });

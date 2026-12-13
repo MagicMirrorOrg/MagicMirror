@@ -252,8 +252,9 @@ Module.register("compliments", {
 			index = this.randomIndex(compliments);
 		} else {
 			// no, sequential
-			// if doing sequential, don't fall off the end
-			index = this.lastIndexUsed >= compliments.length - 1 ? 0 : ++this.lastIndexUsed;
+			// if doing sequential, don't fall off the end, wrap around to the first one
+			this.lastIndexUsed = this.lastIndexUsed >= compliments.length - 1 ? 0 : this.lastIndexUsed + 1;
+			index = this.lastIndexUsed;
 		}
 
 		return compliments[index] || "";
