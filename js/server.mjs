@@ -8,7 +8,18 @@ import { Server as SocketServer } from "socket.io";
 import Log from "./logger.js";
 import { ipAccessControl, socketIpAccessControl } from "./ip_access_control.mjs";
 import vendor from "./vendor.mjs";
-import { getHtml, getVersion, getEnvVars, getServerPort, cors } from "#server_functions";
+import { getHtml, getVersion, getEnvVars, getServerPort, getConfigFilePath, cors } from "#server_functions";
+
+const isPrivateConfigFile = (requestPath, privateFiles) => {
+	try {
+		const decodedPath = decodeURIComponent(requestPath).replaceAll("\\", "/");
+		const filename = path.posix.basename(path.posix.normalize(decodedPath));
+		const normalizedFilename = filename.split(":")[0].replace(/[. ]+$/, "").toLowerCase();
+		return privateFiles.has(normalizedFilename);
+	} catch {
+		return false;
+	}
+};
 
 /**
  * Server
@@ -105,12 +116,16 @@ class Server {
 			app.use(helmet(config.httpHeaders));
 			app.use("/js", express.static(import.meta.dirname));
 
-			const getConfigFileError = (filename) => (req, res) => {
-				const errorText = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET /config/${filename}</pre>\n</body>\n</html>`;
-				res.status(404).send(errorText);
-			};
-			app.get("/config/config.env", getConfigFileError("config.env"));
-			app.get("/config/config.js", getConfigFileError("config.js"));
+			const configBase = path.basename(getConfigFilePath());
+			const configEnvBase = `${configBase.replace(/\.[^.]*$/, "")}.env`;
+			const privateConfigFiles = new Set(["config.js", "config.env", configBase, configEnvBase].map((filename) => filename.toLowerCase()));
+			app.use("/config", (req, res, next) => {
+				res.set("Cross-Origin-Resource-Policy", "same-origin");
+				if (isPrivateConfigFile(req.path, privateConfigFiles)) {
+					return res.sendStatus(404);
+				}
+				return next();
+			});
 
 			const directories = ["/config", "/css", "/favicon.svg", "/defaultmodules", "/modules", "/node_modules/animate.css", "/node_modules/@fontsource", "/node_modules/@fortawesome", "/node_modules/suncalc", "/translations", "/tests/configs", "/tests/mocks"];
 			for (const value of Object.values(vendor)) {
