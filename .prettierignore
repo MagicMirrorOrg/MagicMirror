@@ -1,3 +1,4 @@
+*.cjs
 *.js
 *.mjs
 .husky/pre-commit

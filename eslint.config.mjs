@@ -32,7 +32,7 @@ export default defineConfig([
 		}
 	},
 	{
-		files: ["**/*.{js,mjs}"],
+		files: ["**/*.{js,mjs,cjs}"],
 		languageOptions: {
 			ecmaVersion: "latest",
 			globals: {
@@ -100,11 +100,11 @@ export default defineConfig([
 		}
 	},
 	{
-		files: ["**/*.{js,mjs}"],
+		files: ["**/*.{js,mjs,cjs}"],
 		ignores: [
 			"clientonly/index.js",
 			"js/logger.js",
-			"tests/**/*.{js,mjs}"
+			"tests/**/*.{js,mjs,cjs}"
 		],
 		rules: { "no-console": "error" }
 	},
@@ -113,7 +113,7 @@ export default defineConfig([
 		extends: [packageJsonConfigs.recommended]
 	},
 	{
-		files: ["tests/**/*.{js,mjs}"],
+		files: ["tests/**/*.{js,mjs,cjs}"],
 		languageOptions: {
 			globals: {
 				...vitest.environments.env.globals
@@ -153,7 +153,7 @@ export default defineConfig([
 	{
 		files: ["tests/mocks/**/node_helper.js", "defaultmodules/**/*.js"],
 		rules: {
-			// MagicMirror aliases are resolved at runtime by js/alias-resolver.js.
+			// MagicMirror aliases are resolved at runtime by js/alias-resolver.cjs.
 			"import-x/no-unresolved": ["error", { ignore: ["^node_helper$", "^logger$"] }]
 		}
 	},
