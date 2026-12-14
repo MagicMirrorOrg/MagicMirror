@@ -1,6 +1,6 @@
 "use strict";
 
-require("./alias-resolver");
+require("./alias-resolver.cjs");
 
 const electron = require("electron");
 const Log = require("./logger");

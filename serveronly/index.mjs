@@ -1,4 +1,4 @@
-import "../js/alias-resolver.js";
+import "../js/alias-resolver.cjs";
 import Log from "../js/logger.js";
 import app from "../js/app.mjs";
 import { getServerPort } from "#server_functions";

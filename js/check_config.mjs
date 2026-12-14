@@ -1,4 +1,4 @@
-import "./alias-resolver.js";
+import "./alias-resolver.cjs";
 import Log from "./logger.js";
 import { loadConfig, ConfigError } from "./utils.mjs";
 
