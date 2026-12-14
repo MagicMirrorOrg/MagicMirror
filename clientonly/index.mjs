@@ -1,13 +1,13 @@
-"use strict";
-
-const http = require("node:http");
-const https = require("node:https");
+import { spawn } from "node:child_process";
+import http from "node:http";
+import https from "node:https";
+import electron from "electron";
 
 /**
  * Get command line parameters
  * Assumes that a cmdline parameter is defined with `--key [value]`
  *
- * example: `node clientonly --address localhost --port 8080 --use-tls`
+ * example: `node clientonly/index.mjs --address localhost --port 8080 --use-tls`
  * @param {string} key key to look for at the command line
  * @param {string} defaultValue value if no key is given at the command line
  * @returns {string} the value of the parameter
@@ -78,7 +78,7 @@ const fail = (message, code = 1) => {
 	if (message !== undefined && typeof message === "string") {
 		console.error(message);
 	} else {
-		console.error("Usage: 'node clientonly --address 192.168.1.10 --port 8080 [--use-tls]'");
+		console.error("Usage: 'node clientonly/index.mjs --address 192.168.1.10 --port 8080 [--use-tls]'");
 	}
 	process.exit(code);
 };
@@ -118,8 +118,7 @@ const startClient = async (config, prefix) => {
 		env.config = JSON.stringify(configReturn);
 
 		// Spawn electron application
-		const electron = require("electron");
-		const child = require("node:child_process").spawn(electron, elecParams, options);
+		const child = spawn(electron, elecParams, options);
 
 		// Pipe all child process output to current stdout
 		child.stdout.on("data", (buf) => {

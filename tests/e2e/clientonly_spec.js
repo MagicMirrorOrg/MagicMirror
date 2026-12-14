@@ -18,7 +18,7 @@ const runClientOnly = (args = [], env = {}) => {
 		NODE_V8_COVERAGE: process.env.NODE_V8_COVERAGE,
 		...env
 	};
-	const result = spawnSync("node", ["clientonly/index.js", ...args], {
+	const result = spawnSync("node", ["clientonly/index.mjs", ...args], {
 		env: testEnv,
 		encoding: "utf-8",
 		timeout: 5000
