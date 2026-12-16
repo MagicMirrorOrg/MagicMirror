@@ -72,8 +72,25 @@ const normalizeFeedItem = (item, { allowedBasicHtmlTags = [], logFeedWarnings = 
 	const title = (item["rss:title"] && item["rss:title"]["#"]) || (item["atom:title"] && item["atom:title"]["#"]) || item.title;
 	// feedparser returns null (not "") for a missing/empty description or summary.
 	let description = item.description || item.summary || "";
-	const pubdateValue = item.pubdate || item.date;
-	const pubdate = pubdateValue instanceof Date ? pubdateValue.toISOString() : pubdateValue;
+	let pubdateValue = item.pubdate || item.date;
+	
+	if (!(pubdateValue instanceof Date) || Number.isNaN(pubdateValue.getTime())) {
+	    const rawDate = item["rss:pubdate"]?.["#"] || pubdateValue;
+	
+	    if (typeof rawDate === "string") {
+	        pubdateValue = new Date(
+	            rawDate
+	                .trim()
+	                .replace(/\s+CET$/i, " +0100")
+	                .replace(/\s+CEST$/i, " +0200")
+	        );
+	    }
+	}
+	
+	const pubdate = pubdateValue instanceof Date &&
+	    !Number.isNaN(pubdateValue.getTime())
+	    ? pubdateValue.toISOString()
+	    : null;
 	const url = item.link || item.guid || "";
 
 	if (!title || !pubdate) {
