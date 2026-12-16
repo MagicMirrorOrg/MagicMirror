@@ -97,7 +97,7 @@ const startClient = async (config, prefix) => {
 		console.log("Client: Successfully retrieved config from server");
 
 		// check environment for DISPLAY or WAYLAND_DISPLAY
-		const elecParams = ["js/electron.js"];
+		const elecParams = ["js/electron.mjs"];
 		if (process.env.WAYLAND_DISPLAY) {
 			console.log(`Client: Using WAYLAND_DISPLAY=${process.env.WAYLAND_DISPLAY}`);
 			elecParams.push("--enable-features=UseOzonePlatform");

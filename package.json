@@ -34,8 +34,8 @@
 			"default": "./js/http_fetcher.mjs"
 		}
 	},
-	"main": "js/electron.js",
-	"exports": "./js/electron.js",
+	"main": "js/electron.mjs",
+	"exports": "./js/electron.mjs",
 	"files": [
 		"clientonly",
 		"css",
@@ -57,11 +57,11 @@
 		"server:watch": "node ./serveronly/watcher.mjs",
 		"start": "node --run start:wayland",
 		"start:dev": "node --run start:wayland -- dev",
-		"start:wayland": "./node_modules/.bin/electron js/electron.js --ozone-platform=wayland",
+		"start:wayland": "./node_modules/.bin/electron js/electron.mjs --ozone-platform=wayland",
 		"start:wayland:dev": "node --run start:wayland -- dev",
-		"start:windows": ".\\node_modules\\.bin\\electron js\\electron.js",
+		"start:windows": ".\\node_modules\\.bin\\electron js\\electron.mjs",
 		"start:windows:dev": "node --run start:windows -- dev",
-		"start:x11": "DISPLAY=\"${DISPLAY:=:0}\" ./node_modules/.bin/electron js/electron.js",
+		"start:x11": "DISPLAY=\"${DISPLAY:=:0}\" ./node_modules/.bin/electron js/electron.mjs",
 		"start:x11:dev": "node --run start:x11 -- dev",
 		"test": "vitest run",
 		"test:calendar": "node ./defaultmodules/calendar/debug.js",
