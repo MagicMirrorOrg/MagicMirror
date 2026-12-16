@@ -79,6 +79,32 @@ describe("NewsfeedFetcher", () => {
 		expect(items).toHaveLength(9);
 	});
 
+	it("parses CET dates and skips unparsable ones without dropping the rest", async () => {
+		const xml = `
+			<rss version="2.0">
+				<channel>
+					<title>Dates</title>
+					<item>
+						<title>CET</title>
+						<pubDate>Wed, 09 Dec 2026 15:11:16 CET</pubDate>
+					</item>
+					<item>
+						<title>Unparsable</title>
+						<pubDate>1862-06-01T12:00:00-04:56:02</pubDate>
+					</item>
+					<item>
+						<title>Standard</title>
+						<pubDate>Wed, 09 Dec 2026 14:11:16 +0000</pubDate>
+					</item>
+				</channel>
+			</rss>`;
+		const fetcher = new NewsfeedFetcher("http://test.example/feed", 60000, "UTF-8", false);
+		const items = await feedResponse(fetcher, xml);
+
+		expect(items.map((item) => item.title)).toEqual(["CET", "Standard"]);
+		expect(items.map((item) => item.pubdate)).toEqual(["2026-12-09T14:11:16.000Z", "2026-12-09T14:11:16.000Z"]);
+	});
+
 	it("calls onError when feed XML is malformed", async () => {
 		const fetcher = new NewsfeedFetcher("http://test.example/feed", 60000, "UTF-8", false);
 		const error = new Promise((resolve) => fetcher.onError((_fetcher, info) => resolve(info)));

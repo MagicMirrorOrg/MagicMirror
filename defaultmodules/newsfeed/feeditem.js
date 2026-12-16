@@ -59,12 +59,41 @@ const sanitizeBasicHtml = (html, allowedTags = []) => {
 };
 
 /**
+ * Checks whether a value is a usable Date object.
+ * @param {unknown} value - The value to check.
+ * @returns {boolean} True for a Date with a valid time.
+ */
+const isValidDate = (value) => value instanceof Date && !Number.isNaN(value.getTime());
+
+/**
+ * Parses a raw feed date string. `new Date()` rejects CET/CEST, so they are replaced
+ * with their fixed offsets. Other abbreviations (BST, IST, ...) are ambiguous and not guessed.
+ * @param {string} [text] - The raw date text from the feed.
+ * @returns {Date} The parsed date, invalid if the text cannot be parsed.
+ */
+const parseRawDate = (text = "") => new Date(text.replace(/\s+CEST$/i, " +0200").replace(/\s+CET$/i, " +0100"));
+
+// feedparser returns null for dates it cannot parse, so fall back to the raw feed text (see danmactough/node-feedparser#309).
+const RAW_DATE_FIELDS = ["rss:pubdate", "atom:published", "dc:date", "atom:updated"];
+
+/**
+ * Returns the publication date of a feed item, preferring the dates parsed by feedparser.
+ * @param {object} item - The parsed feed item from feedparser.
+ * @returns {string|null} The date as ISO string, or null when no valid date is found.
+ */
+const getPubdate = (item) => {
+	const rawDates = RAW_DATE_FIELDS.map((field) => parseRawDate(item[field]?.["#"]));
+	const date = [item.pubdate, item.date, ...rawDates].find(isValidDate);
+	return date ? date.toISOString() : null;
+};
+
+/**
  * Converts a raw feedparser item into the MagicMirror newsfeed item contract.
  * @param {object} item - The parsed feed item from feedparser.
  * @param {object} [options] - Normalization options.
  * @param {string[]} [options.allowedBasicHtmlTags] - Inline tags allowed to survive sanitization.
  * @param {boolean} [options.logFeedWarnings] - Whether to log a warning for items missing a title or publication date.
- * @returns {{title:string, description:string, pubdate:string, url:string, hash:string}|null} The normalized item, or null when title or pubdate is missing.
+ * @returns {{title:string, description:string, pubdate:string, url:string, hash:string}|null} The normalized item, or null when title or a valid pubdate is missing.
  */
 const normalizeFeedItem = (item, { allowedBasicHtmlTags = [], logFeedWarnings = false } = {}) => {
 	// feedparser strips HTML from item.title; recover the raw title so inline
@@ -72,8 +101,7 @@ const normalizeFeedItem = (item, { allowedBasicHtmlTags = [], logFeedWarnings = 
 	const title = (item["rss:title"] && item["rss:title"]["#"]) || (item["atom:title"] && item["atom:title"]["#"]) || item.title;
 	// feedparser returns null (not "") for a missing/empty description or summary.
 	let description = item.description || item.summary || "";
-	const pubdateValue = item.pubdate || item.date;
-	const pubdate = pubdateValue instanceof Date ? pubdateValue.toISOString() : pubdateValue;
+	const pubdate = getPubdate(item);
 	const url = item.link || item.guid || "";
 
 	if (!title || !pubdate) {

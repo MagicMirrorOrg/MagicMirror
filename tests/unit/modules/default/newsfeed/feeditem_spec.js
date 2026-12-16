@@ -1,8 +1,9 @@
-import { sanitizeBasicHtml } from "../../../../../defaultmodules/newsfeed/feeditem.js";
+import { normalizeFeedItem, sanitizeBasicHtml } from "../../../../../defaultmodules/newsfeed/feeditem.js";
 
 // The full safe list users may opt into; most tests run with it enabled.
 const ALL_TAGS = ["b", "strong", "i", "em", "u", "br", "code", "s", "sub", "sup"];
 const sanitize = (html, allowedTags = ALL_TAGS) => sanitizeBasicHtml(html, allowedTags);
+const feedItem = (dateFields) => ({ title: "Article", link: "https://example.com/article", ...dateFields });
 
 describe("feeditem.sanitizeBasicHtml", () => {
 	it("keeps real basic formatting tags", () => {
@@ -77,5 +78,25 @@ describe("feeditem.sanitizeBasicHtml", () => {
 		const result = sanitize("a<br>b", ["em"]);
 		expect(result).not.toContain("<br>");
 		expect(result).toBe("a b");
+	});
+});
+
+describe("feeditem.normalizeFeedItem", () => {
+	const cet = { "#": "Wed, 09 Dec 2026 15:11:16 CET" };
+	const parsed = new Date("2026-12-09T10:00:00Z");
+	const invalid = new Date("invalid");
+
+	it.each([
+		["pubdate", { pubdate: parsed }, "2026-12-09T10:00:00.000Z"],
+		["date if pubdate is invalid", { pubdate: invalid, date: parsed }, "2026-12-09T10:00:00.000Z"],
+		["parsed date over raw CET", { pubdate: parsed, "rss:pubdate": cet }, "2026-12-09T10:00:00.000Z"],
+		["raw CET", { "rss:pubdate": cet }, "2026-12-09T14:11:16.000Z"],
+		["raw CEST", { "rss:pubdate": { "#": "Wed, 09 Jun 2027 15:11:16 CEST" } }, "2027-06-09T13:11:16.000Z"],
+		["raw Atom CET", { "atom:published": cet }, "2026-12-09T14:11:16.000Z"],
+		["no date", {}, null],
+		["only invalid dates", { pubdate: invalid, date: invalid }, null],
+		["an unknown zone", { "rss:pubdate": { "#": "Wed, 09 Dec 2026 15:11:16 BST" } }, null]
+	])("uses %s", (_name, dateFields, expected) => {
+		expect(normalizeFeedItem(feedItem(dateFields))?.pubdate ?? null).toBe(expected);
 	});
 });
