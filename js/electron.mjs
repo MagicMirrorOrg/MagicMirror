@@ -1,11 +1,8 @@
-"use strict";
-
-require("./alias-resolver.cjs");
-
-const electron = require("electron");
-const Log = require("./logger");
-const { applyElectronSwitches } = require("./electron_helper.mjs");
-const { getServerPort } = require("#server_functions");
+import "./alias-resolver.cjs";
+import electron from "electron";
+import Log from "./logger.js";
+import { applyElectronSwitches } from "./electron_helper.mjs";
+import { getServerPort } from "#server_functions";
 
 const corePromise = import("./app.mjs").then(({ default: core }) => core);
 

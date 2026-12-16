@@ -15,9 +15,9 @@ exports.startApplication = async (configFilename, systemDate = null, electronPar
 
 	// check environment for DISPLAY or WAYLAND_DISPLAY
 	if (process.env.WAYLAND_DISPLAY) {
-		electronParams.unshift("js/electron.js", "--ozone-platform=wayland");
+		electronParams.unshift("js/electron.mjs", "--ozone-platform=wayland");
 	} else {
-		electronParams.unshift("js/electron.js");
+		electronParams.unshift("js/electron.mjs");
 	}
 
 	// Pass environment variables to Electron process
