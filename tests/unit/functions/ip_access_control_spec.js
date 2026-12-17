@@ -136,26 +136,14 @@ describe("ip_access_control", () => {
 			expect(res.status).toHaveBeenCalledWith(403);
 		});
 
-		it("rejects cross-origin HTTP requests even when the IP matches", () => {
-			const middleware = ipAccessControl(["203.0.113.10"]);
+		it.each([
+			["when the IP matches", ["203.0.113.10"], "203.0.113.10"],
+			["with an empty whitelist", [], "198.51.100.7"]
+		])("rejects a rebound origin %s", (name, whitelist, remoteAddress) => {
+			const middleware = ipAccessControl(whitelist, { allowedOrigins: new Set(["http://localhost:8080"]) });
 			const req = {
-				socket: { remoteAddress: "203.0.113.10" },
-				headers: { host: "localhost:8080", origin: "https://evil.example" }
-			};
-			const res = createResponseMock();
-			const next = vi.fn();
-
-			middleware(req, res, next);
-
-			expect(next).not.toHaveBeenCalled();
-			expect(res.status).toHaveBeenCalledWith(403);
-		});
-
-		it("rejects cross-origin HTTP requests even with an empty whitelist", () => {
-			const middleware = ipAccessControl([]);
-			const req = {
-				socket: { remoteAddress: "198.51.100.7" },
-				headers: { host: "localhost:8080", origin: "https://evil.example" }
+				socket: { remoteAddress },
+				headers: { host: "rebind.attacker.example:8080", origin: "http://rebind.attacker.example:8080" }
 			};
 			const res = createResponseMock();
 			const next = vi.fn();
@@ -207,11 +195,11 @@ describe("ip_access_control", () => {
 			expect(callback).toHaveBeenCalledWith("This device is not allowed to access your mirror.", false);
 		});
 
-		it("rejects cross-origin socket handshakes even when the IP matches", () => {
-			const allowRequest = socketIpAccessControl(["203.0.113.10"]);
+		it("rejects a rebound origin even when the IP matches", () => {
+			const allowRequest = socketIpAccessControl(["203.0.113.10"], { allowedOrigins: new Set(["http://localhost:8080"]) });
 			const req = {
 				socket: { remoteAddress: "203.0.113.10" },
-				headers: { host: "localhost:8080", origin: "https://evil.example" }
+				headers: { host: "rebind.attacker.example:8080", origin: "http://rebind.attacker.example:8080" }
 			};
 			const callback = vi.fn();
 

@@ -57,6 +57,14 @@ class Server {
 		const port = this.#port;
 		const configObj = this.#configObj;
 		const serverSockets = this.#serverSockets;
+		const protocol = config.useHttps ? "https" : "http";
+		const originHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+		if (config.address && !["0.0.0.0", "::"].includes(config.address)) {
+			originHosts.add(config.address.includes(":") ? `[${config.address}]` : config.address);
+		}
+		const useWildcardAddress = !config.address || ["0.0.0.0", "::"].includes(config.address);
+		// A wildcard bind cannot distinguish trusted LAN aliases from a rebound domain.
+		const allowedOrigins = useWildcardAddress ? undefined : new Set([...originHosts].map((host) => `${protocol}://${host}:${port}`));
 
 		return new Promise((resolve) => {
 			if (config.useHttps) {
@@ -69,7 +77,7 @@ class Server {
 				this.#server = http.Server(app);
 			}
 			const io = new SocketServer(this.#server, {
-				allowRequest: socketIpAccessControl(config.ipWhitelist, config.trustedProxies),
+				allowRequest: socketIpAccessControl(config.ipWhitelist, { trustedProxies: config.trustedProxies, allowedOrigins }),
 				allowEIO3: true,
 				pingInterval: 120000, // server → client ping every 2 mins
 				pingTimeout: 120000 // wait up to 2 mins for client pong
@@ -112,7 +120,7 @@ class Server {
 				Log.warn("You're using a full whitelist configuration to allow for all IPs");
 			}
 
-			app.use(ipAccessControl(config.ipWhitelist, config.trustedProxies));
+			app.use(ipAccessControl(config.ipWhitelist, { trustedProxies: config.trustedProxies, allowedOrigins }));
 			app.use(helmet(config.httpHeaders));
 			app.use("/js", express.static(import.meta.dirname));
 

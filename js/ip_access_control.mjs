@@ -65,20 +65,23 @@ const resolveClientIp = (req, trustedProxies = []) => {
 };
 
 /**
- * Checks whether a browser Origin matches the host serving the mirror.
+ * Checks whether a browser Origin is allowed for the server.
  * Non-browser clients (Electron clientonly, curl, node_helpers) send no Origin and are allowed.
+ * Legacy direct calls without an allowlist fall back to the Host header.
  * @param {object} req - Incoming request object
- * @returns {boolean} True if the origin is same-host or absent
+ * @param {Set<string>} [allowedOrigins] - Origins derived from the server configuration
+ * @returns {boolean} True if the origin is explicitly allowed or absent
  */
-const isSameOrigin = (req) => {
+const isSameOrigin = (req, allowedOrigins) => {
 	const origin = req.headers?.origin;
 	if (!origin) return true;
 
-	const host = req.headers?.host;
-	if (!host) return false;
-
 	try {
-		return new URL(origin).host === new URL(`http://${host}`).host;
+		if (!allowedOrigins) {
+			const host = req.headers?.host;
+			return Boolean(host) && new URL(origin).host === new URL(`http://${host}`).host;
+		}
+		return allowedOrigins.has(new URL(origin).origin);
 	} catch {
 		return false;
 	}
@@ -90,11 +93,12 @@ const isSameOrigin = (req) => {
  * @param {object} req - Incoming Express or Socket.IO request
  * @param {string[]} whitelist - Array of allowed IP addresses or CIDR ranges (empty = any IP)
  * @param {string[]} [trustedProxies] - IP addresses/CIDR ranges of reverse proxies allowed to set X-Forwarded-For
+ * @param {Set<string>} [allowedOrigins] - Origins derived from the server configuration
  * @returns {string|null} A human-readable denial reason, or null when allowed
  */
-const accessDenialReason = (req, whitelist, trustedProxies) => {
+const accessDenialReason = (req, whitelist, trustedProxies, allowedOrigins) => {
 	// Strip control characters from the attacker-controlled Origin header before logging it
-	if (!isSameOrigin(req)) return `Origin ${String(req.headers?.origin).replace(/[\r\n]/g, "")} is not allowed`;
+	if (!isSameOrigin(req, allowedOrigins)) return `Origin ${String(req.headers?.origin).replace(/[\r\n]/g, "")} is not allowed`;
 
 	if (Array.isArray(whitelist) && whitelist.length > 0) {
 		const clientIp = resolveClientIp(req, trustedProxies);
@@ -111,12 +115,14 @@ const accessDenialReason = (req, whitelist, trustedProxies) => {
 /**
  * Creates an Express middleware enforcing same-origin and the IP whitelist.
  * @param {string[]} whitelist - Array of allowed IP addresses or CIDR ranges
- * @param {string[]} [trustedProxies] - IP addresses/CIDR ranges of reverse proxies allowed to set X-Forwarded-For
+ * @param {string[]|{trustedProxies?: string[], allowedOrigins?: Set<string>}} [options] - Trusted proxies or access options
+ * @param {Set<string>} [allowedOrigins] - Origins derived from the server configuration
  * @returns {import("express").RequestHandler} Express middleware function
  */
-const ipAccessControl = (whitelist, trustedProxies) => {
+const ipAccessControl = (whitelist, options, allowedOrigins) => {
+	const { trustedProxies, allowedOrigins: origins } = options && !Array.isArray(options) ? options : { trustedProxies: options, allowedOrigins };
 	return (req, res, next) => {
-		const reason = accessDenialReason(req, whitelist, trustedProxies);
+		const reason = accessDenialReason(req, whitelist, trustedProxies, origins);
 		if (!reason) return next();
 
 		Log.warn(`${reason} to access the mirror`);
@@ -127,12 +133,14 @@ const ipAccessControl = (whitelist, trustedProxies) => {
 /**
  * Creates a Socket.IO `allowRequest` handler enforcing the same rules as the HTTP middleware.
  * @param {string[]} whitelist - Array of allowed IP addresses or CIDR ranges
- * @param {string[]} [trustedProxies] - IP addresses/CIDR ranges of reverse proxies allowed to set X-Forwarded-For
+ * @param {string[]|{trustedProxies?: string[], allowedOrigins?: Set<string>}} [options] - Trusted proxies or access options
+ * @param {Set<string>} [allowedOrigins] - Origins derived from the server configuration
  * @returns {(req: object, callback: (err: string | null, success: boolean) => void) => void} Socket.IO allowRequest handler
  */
-const socketIpAccessControl = (whitelist, trustedProxies) => {
+const socketIpAccessControl = (whitelist, options, allowedOrigins) => {
+	const { trustedProxies, allowedOrigins: origins } = options && !Array.isArray(options) ? options : { trustedProxies: options, allowedOrigins };
 	return (req, callback) => {
-		const reason = accessDenialReason(req, whitelist, trustedProxies);
+		const reason = accessDenialReason(req, whitelist, trustedProxies, origins);
 		if (!reason) return callback(null, true);
 
 		Log.warn(`${reason} to connect to the mirror socket`);
