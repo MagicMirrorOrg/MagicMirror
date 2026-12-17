@@ -153,11 +153,81 @@ describe("ip_access_control", () => {
 			expect(next).not.toHaveBeenCalled();
 			expect(res.status).toHaveBeenCalledWith(403);
 		});
+
+		it("rejects origin-bearing requests without an allowlist", () => {
+			const middleware = ipAccessControl([]);
+			const req = {
+				socket: { remoteAddress: "127.0.0.1" },
+				headers: { host: "localhost:8080", origin: "http://localhost:8080" }
+			};
+			const res = createResponseMock();
+			const next = vi.fn();
+
+			middleware(req, res, next);
+
+			expect(next).not.toHaveBeenCalled();
+			expect(res.status).toHaveBeenCalledWith(403);
+		});
+
+		it("allows IP-literal origins for wildcard bindings", () => {
+			const middleware = ipAccessControl([], {
+				allowedOrigins: new Set(["http://localhost:8080"]),
+				allowedIpOrigin: { protocol: "http:", port: "8080" }
+			});
+			const req = {
+				socket: { remoteAddress: "192.168.1.20" },
+				headers: { host: "192.168.1.20:8080", origin: "http://192.168.1.20:8080" }
+			};
+			const res = createResponseMock();
+			const next = vi.fn();
+
+			middleware(req, res, next);
+
+			expect(next).toHaveBeenCalledOnce();
+			expect(res.status).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			["another protocol", "https://192.168.1.20:8080"],
+			["another port", "http://192.168.1.20:9090"],
+			["a domain name", "http://mirror.example:8080"]
+		])("rejects IP-literal access with %s", (description, origin) => {
+			const middleware = ipAccessControl([], {
+				allowedOrigins: new Set(["http://localhost:8080"]),
+				allowedIpOrigin: { protocol: "http:", port: "8080" }
+			});
+			const req = { socket: { remoteAddress: "192.168.1.20" }, headers: { host: "192.168.1.20:8080", origin } };
+			const res = createResponseMock();
+			const next = vi.fn();
+
+			middleware(req, res, next);
+
+			expect(next).not.toHaveBeenCalled();
+			expect(res.status).toHaveBeenCalledWith(403);
+		});
+
+		it("allows explicitly configured origins", () => {
+			const middleware = ipAccessControl([], { allowedOrigins: new Set(["https://mirror.example"]) });
+			const req = {
+				socket: { remoteAddress: "203.0.113.10" },
+				headers: { host: "mirror.example", origin: "https://mirror.example" }
+			};
+			const res = createResponseMock();
+			const next = vi.fn();
+
+			middleware(req, res, next);
+
+			expect(next).toHaveBeenCalledOnce();
+			expect(res.status).not.toHaveBeenCalled();
+		});
 	});
 
 	describe("socketIpAccessControl", () => {
 		it("accepts socket handshake using the resolved client IP through a configured trusted proxy", () => {
-			const allowRequest = socketIpAccessControl(["203.0.113.10"], ["::1"]);
+			const allowRequest = socketIpAccessControl(["203.0.113.10"], {
+				trustedProxies: ["::1"],
+				allowedOrigins: new Set(["http://localhost:8080"])
+			});
 			const req = {
 				socket: { remoteAddress: "::1" },
 				headers: { host: "localhost:8080", "x-forwarded-for": "203.0.113.10", origin: "http://localhost:8080" }

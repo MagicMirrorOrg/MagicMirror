@@ -59,12 +59,21 @@ class Server {
 		const serverSockets = this.#serverSockets;
 		const protocol = config.useHttps ? "https" : "http";
 		const originHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
-		if (config.address && !["0.0.0.0", "::"].includes(config.address)) {
+		const useWildcardAddress = !config.address || ["0.0.0.0", "::"].includes(config.address);
+		if (!useWildcardAddress) {
 			originHosts.add(config.address.includes(":") ? `[${config.address}]` : config.address);
 		}
-		const useWildcardAddress = !config.address || ["0.0.0.0", "::"].includes(config.address);
-		// A wildcard bind cannot distinguish trusted LAN aliases from a rebound domain.
-		const allowedOrigins = useWildcardAddress ? undefined : new Set([...originHosts].map((host) => `${protocol}://${host}:${port}`));
+		const allowedOrigins = new Set([...originHosts].map((host) => new URL(`${protocol}://${host}:${port}`).origin));
+		if (Array.isArray(config.allowedOrigins)) {
+			for (const origin of config.allowedOrigins) {
+				try {
+					allowedOrigins.add(new URL(origin).origin);
+				} catch {
+					Log.warn(`Invalid allowed origin: ${origin}`);
+				}
+			}
+		}
+		const allowedIpOrigin = useWildcardAddress ? { protocol: `${protocol}:`, port: new URL(`${protocol}://localhost:${port}`).port } : undefined;
 
 		return new Promise((resolve) => {
 			if (config.useHttps) {
@@ -77,7 +86,7 @@ class Server {
 				this.#server = http.Server(app);
 			}
 			const io = new SocketServer(this.#server, {
-				allowRequest: socketIpAccessControl(config.ipWhitelist, { trustedProxies: config.trustedProxies, allowedOrigins }),
+				allowRequest: socketIpAccessControl(config.ipWhitelist, { trustedProxies: config.trustedProxies, allowedOrigins, allowedIpOrigin }),
 				allowEIO3: true,
 				pingInterval: 120000, // server → client ping every 2 mins
 				pingTimeout: 120000 // wait up to 2 mins for client pong
@@ -120,7 +129,7 @@ class Server {
 				Log.warn("You're using a full whitelist configuration to allow for all IPs");
 			}
 
-			app.use(ipAccessControl(config.ipWhitelist, { trustedProxies: config.trustedProxies, allowedOrigins }));
+			app.use(ipAccessControl(config.ipWhitelist, { trustedProxies: config.trustedProxies, allowedOrigins, allowedIpOrigin }));
 			app.use(helmet(config.httpHeaders));
 			app.use("/js", express.static(import.meta.dirname));
 

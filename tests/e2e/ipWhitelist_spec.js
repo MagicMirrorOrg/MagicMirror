@@ -38,10 +38,34 @@ describe("ipWhitelist directive configuration", () => {
 			expect(res.status).toBe(200);
 		});
 
+		it("should allow IP-literal origins for wildcard bindings", async () => {
+			const port = global.testPort || 8080;
+			const res = await fetch(`http://localhost:${port}`, { headers: { Origin: `http://192.168.1.20:${port}` } });
+			expect(res.status).toBe(200);
+		});
+
+		it("should reject rebound origins", async () => {
+			const port = global.testPort || 8080;
+			const res = await fetch(`http://localhost:${port}`, { headers: { Origin: `http://rebind.attacker.example:${port}` } });
+			expect(res.status).toBe(403);
+		});
+
+		it("should allow explicitly configured proxy origins", async () => {
+			const port = global.testPort || 8080;
+			const res = await fetch(`http://localhost:${port}`, { headers: { Origin: "https://mirror.example" } });
+			expect(res.status).toBe(200);
+		});
+
 		it("should also allow Socket.IO handshake with 200 (OK) — not just HTTP routes", async () => {
 			const port = global.testPort || 8080;
 			const res = await fetch(`http://localhost:${port}/socket.io/?EIO=4&transport=polling`);
 			expect(res.status).toBe(200);
+		});
+
+		it("should reject rebound Socket.IO handshakes", async () => {
+			const port = global.testPort || 8080;
+			const res = await fetch(`http://localhost:${port}/socket.io/?EIO=4&transport=polling`, { headers: { Origin: `http://rebind.attacker.example:${port}` } });
+			expect(res.status).toBe(403);
 		});
 	});
 });
