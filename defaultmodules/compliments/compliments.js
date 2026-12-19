@@ -26,14 +26,6 @@ Module.register("compliments", {
 	lastIndexUsed: -1,
 	// Set currentweather from module
 	currentWeatherType: "",
-	cron_regex: (() => {
-		const months = "JAN|FEB|APR|MA[RY]|JU[LN]|AUG|SEP|OCT|NOV|DEC";
-		const days = "MON|TUE|WED|THU|FRI|SAT|SUN";
-		const value = `(\\d+|[*])[/]\\d+|(${months})(-(${months}))?|\\d+-\\d+|\\d+(-\\d+)?[/]\\d+(-\\d+)?|\\d+|[*]|(${days})(-(${days}))?`;
-		// each of the 5 fields is a single value or a comma separated list of values
-		return new RegExp(`^((${value})(,(${value}))* ?){5}$`, "i");
-	})(),
-	date_regex: "[1-9.][0-9.][0-9.]{2}-([0][1-9]|[1][0-2])-([1-2][0-9]|[0][1-9]|[3][0-1])",
 	pre_defined_types: ["anytime", "morning", "afternoon", "evening"],
 	// Define required scripts.
 	getScripts () {
@@ -182,14 +174,15 @@ Module.register("compliments", {
 		for (const entry of temp_list) {
 			// check if this could be a cron type entry
 			if (this.isCronEntry(entry)) {
-				// make sure the regex is valid
-				if (new RegExp(this.cron_regex).test(entry)) {
+				try {
 					// check if we are in the time range for the cron entry
 					if (this.getSecondsUntilNextCronRun(entry, now.set("seconds", 0).toDate()) <= 1) {
 						// if so, use its notice entries
 						Array.prototype.push.apply(date_compliments, this.config.compliments[entry]);
 					}
-				} else Log.error(`[compliments] cron syntax invalid=${JSON.stringify(entry)}`);
+				} catch {
+					Log.error(`[compliments] cron syntax invalid=${JSON.stringify(entry)}`);
+				}
 			} else if (new RegExp(entry).test(date)) {
 				Array.prototype.push.apply(date_compliments, this.config.compliments[entry]);
 			}
