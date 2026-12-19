@@ -110,6 +110,34 @@ describe("ipWhitelist directive configuration", () => {
 			}
 		});
 
+		it("should reject external IP hosts with wildcard binding", async () => {
+			const port = global.testPort || 8080;
+			const ip = "192.0.2.1";
+
+			const res = await fetch(`http://0.0.0.0:${port}`, {
+				headers: {
+					Host: `${ip}:${port}`,
+					Origin: `http://${ip}:${port}`
+				}
+			});
+
+			expect(res.status).toBe(403);
+		});
+
+		it("should reject mismatched IP origins with wildcard binding", async () => {
+			const port = global.testPort || 8080;
+			const hostIp = "192.0.2.1";
+
+			const res = await fetch(`http://0.0.0.0:${port}`, {
+				headers: {
+					Host: `${hostIp}:${port}`,
+					Origin: `http://203.0.113.1:${port}`
+				}
+			});
+
+			expect(res.status).toBe(403);
+		});
+
 		it("should allow only trusted IP origins to open browser WebSockets", async () => {
 			const port = global.testPort || 8080;
 			const browser = await chromium.launch({
