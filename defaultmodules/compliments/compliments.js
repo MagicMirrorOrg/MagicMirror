@@ -26,7 +26,13 @@ Module.register("compliments", {
 	lastIndexUsed: -1,
 	// Set currentweather from module
 	currentWeatherType: "",
-	cron_regex: /^(((\d+,)+\d+|((\d+|[*])[/]\d+|((JAN|FEB|APR|MA[RY]|JU[LN]|AUG|SEP|OCT|NOV|DEC)(-(JAN|FEB|APR|MA[RY]|JU[LN]|AUG|SEP|OCT|NOV|DEC))?))|(\d+-\d+)|\d+(-\d+)?[/]\d+(-\d+)?|\d+|[*]|(MON|TUE|WED|THU|FRI|SAT|SUN)(-(MON|TUE|WED|THU|FRI|SAT|SUN))?) ?){5}$/i,
+	cron_regex: (() => {
+		const months = "JAN|FEB|APR|MA[RY]|JU[LN]|AUG|SEP|OCT|NOV|DEC";
+		const days = "MON|TUE|WED|THU|FRI|SAT|SUN";
+		const value = `(\\d+|[*])[/]\\d+|(${months})(-(${months}))?|\\d+-\\d+|\\d+(-\\d+)?[/]\\d+(-\\d+)?|\\d+|[*]|(${days})(-(${days}))?`;
+		// each of the 5 fields is a single value or a comma separated list of values
+		return new RegExp(`^((${value})(,(${value}))* ?){5}$`, "i");
+	})(),
 	date_regex: "[1-9.][0-9.][0-9.]{2}-([0][1-9]|[1][0-2])-([1-2][0-9]|[0][1-9]|[3][0-1])",
 	pre_defined_types: ["anytime", "morning", "afternoon", "evening"],
 	// Define required scripts.

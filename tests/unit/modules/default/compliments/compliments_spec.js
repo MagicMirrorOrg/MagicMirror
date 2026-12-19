@@ -1,3 +1,5 @@
+import { Cron } from "croner";
+import moment from "moment";
 import defaults from "../../../../../js/defaults.mjs";
 
 describe("Compliments module", () => {
@@ -147,6 +149,40 @@ describe("Compliments module", () => {
 				expect(calledUrl).toBe("http://localhost:8080/defaultmodules/compliments/compliments.json");
 				expect(calledUrl).not.toContain("dummy=");
 			});
+		});
+	});
+
+	describe("complimentArray", () => {
+		beforeEach(() => {
+			global.moment = moment;
+			global.Cron = Cron;
+			vi.useFakeTimers();
+			// Wednesday, 8 January 2025, 08:00 local time
+			vi.setSystemTime(new Date(2025, 0, 8, 8, 0, 0));
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it.each([
+			"* 8 * * MON,WED,FRI",
+			"* 8 * * 1-3,5",
+			"* 8 1-3,8 * *",
+			"* 8 * JAN,JUL *"
+		])("should use a cron entry with a list of values: %s", (entry) => {
+			complimentsModule.config.compliments = { anytime: ["anytime"], [entry]: ["cron"] };
+
+			expect(complimentsModule.complimentArray()).toContain("cron");
+			expect(Log.error).not.toHaveBeenCalled();
+		});
+
+		it("should reject a cron entry with an empty list value", () => {
+			const entry = "* 8 * * MON,,FRI";
+			complimentsModule.config.compliments = { anytime: ["anytime"], [entry]: ["cron"] };
+
+			expect(complimentsModule.complimentArray()).not.toContain("cron");
+			expect(Log.error).toHaveBeenCalledWith(`[compliments] cron syntax invalid=${JSON.stringify(entry)}`);
 		});
 	});
 
