@@ -46,14 +46,16 @@ Module.register("clock", {
 		this.second = moment().second();
 		this.minute = moment().minute();
 
-		// Calculate how many ms should pass until next update depending on if seconds is displayed or not
-		const delayCalculator = (reducedSeconds) => {
+		// Calculate how many ms should pass until the next second or minute starts, depending on if seconds is displayed or not.
+		// Always measured from the current time, so a timer that fired late does not delay every later update.
+		const delayCalculator = () => {
 			const EXTRA_DELAY = 50; // Deliberate imperceptible delay to prevent off-by-one timekeeping errors
+			const now = moment();
 
 			if (this.config.displaySeconds) {
-				return 1000 - moment().milliseconds() + EXTRA_DELAY;
+				return 1000 - now.milliseconds() + EXTRA_DELAY;
 			} else {
-				return (60 - reducedSeconds) * 1000 - moment().milliseconds() + EXTRA_DELAY;
+				return (60 - now.seconds()) * 1000 - now.milliseconds() + EXTRA_DELAY;
 			}
 		};
 
@@ -67,7 +69,7 @@ Module.register("clock", {
 					this.second = moment().second();
 					if (this.second !== 0) {
 						this.sendNotification("CLOCK_SECOND", this.second);
-						setTimeout(notificationTimer, delayCalculator(0));
+						setTimeout(notificationTimer, delayCalculator());
 						return;
 					}
 				}
@@ -77,12 +79,11 @@ Module.register("clock", {
 				this.sendNotification("CLOCK_MINUTE", this.minute);
 			}
 
-			setTimeout(notificationTimer, delayCalculator(0));
+			setTimeout(notificationTimer, delayCalculator());
 		};
 
-		// Set the initial timeout with the amount of seconds elapsed as
-		// reducedSeconds, so it will trigger when the minute changes
-		setTimeout(notificationTimer, delayCalculator(this.second));
+		// Set the initial timeout, so it will trigger when the second or minute changes
+		setTimeout(notificationTimer, delayCalculator());
 
 		// Set locale.
 		moment.locale(globalThis.config.language);
