@@ -137,8 +137,7 @@ const isAllowedHost = (host, allowedOrigins, allowedIpOrigin) => {
  * @returns {string|null} A human-readable denial reason, or null when allowed
  */
 const accessDenialReason = (req, whitelist, trustedProxies, allowedOrigins, allowedIpOrigin) => {
-	const localAddress = req.socket?.localAddress || req.connection?.localAddress;
-	if (allowedOrigins && !isAllowedHost(req.headers?.host, allowedOrigins, allowedIpOrigin, localAddress)) return "Host is not allowed";
+	if (allowedOrigins && !isAllowedHost(req.headers?.host, allowedOrigins, allowedIpOrigin)) return "Host is not allowed";
 	// Strip control characters from the attacker-controlled Origin header before logging it
 	if (
 		req.headers?.origin
