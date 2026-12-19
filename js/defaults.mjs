@@ -12,7 +12,7 @@ const defaults = {
 	ignoreContentSecurityPolicy: false, // Remove Content-Security-Policy response header in Electron
 	ipWhitelist: ["127.0.0.1", "::ffff:127.0.0.1", "::1"],
 	trustedProxies: [],	// Only needed behind a reverse proxy.
-	allowedOrigins: [], // Browser URL used behind a reverse proxy, e.g. ["https://magicmirror.example.com"]
+	allowedOrigins: [], // Browser and proxy URLs, e.g. ["https://magicmirror.example.com"]
 	cors: "disabled", // or "allowAll" or "allowWhitelist"
 	corsDomainWhitelist: [], // example: ["api.mapbox.com"]
 	corsSecretWhitelist: {}, // example: { "api.mapbox.com": ["SECRET_MAPBOX_TOKEN"] }

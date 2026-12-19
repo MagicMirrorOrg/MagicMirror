@@ -59,15 +59,17 @@ class Server {
 		const serverSockets = this.#serverSockets;
 		const protocol = config.useHttps ? "https" : "http";
 		const originHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
-		const useWildcardAddress = !config.address || ["0.0.0.0", "::"].includes(config.address);
-		if (!useWildcardAddress) {
+		const useWildcardAddress = ["0.0.0.0", "::"].includes(config.address);
+		if (config.address && !useWildcardAddress) {
 			originHosts.add(config.address.includes(":") ? `[${config.address}]` : config.address);
 		}
 		const allowedOrigins = new Set([...originHosts].map((host) => new URL(`${protocol}://${host}:${port}`).origin));
 		if (Array.isArray(config.allowedOrigins)) {
 			for (const origin of config.allowedOrigins) {
 				try {
-					allowedOrigins.add(new URL(origin).origin);
+					const parsedOrigin = new URL(origin);
+					if (!["http:", "https:"].includes(parsedOrigin.protocol)) throw new Error("Unsupported origin protocol");
+					allowedOrigins.add(parsedOrigin.origin);
 				} catch {
 					Log.warn(`Invalid allowed origin: ${origin}`);
 				}
@@ -162,7 +164,7 @@ class Server {
 				const obj = configObj.redactedConf;
 				// Functions can't survive JSON.stringify, so we wrap them in a
 				// tagged object { __mmFunction: "<source>" }. The client-side
-				// JSON reviver in main.js recognises this tag and reconstructs
+				// JSON reviver in main.js recognizes this tag and reconstructs
 				// the live function from the source string.
 				const jsonString = JSON.stringify(obj, (key, value) => {
 					if (typeof value === "function") {

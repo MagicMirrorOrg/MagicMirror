@@ -169,13 +169,40 @@ describe("ip_access_control", () => {
 			expect(res.status).toHaveBeenCalledWith(403);
 		});
 
+		it("rejects an untrusted host without an Origin header", () => {
+			const middleware = ipAccessControl([], { allowedOrigins: new Set(["http://localhost:8080"]) });
+			const req = { socket: { remoteAddress: "127.0.0.1" }, headers: { host: "rebind.attacker.example:8080" } };
+			const res = createResponseMock();
+			const next = vi.fn();
+
+			middleware(req, res, next);
+
+			expect(next).not.toHaveBeenCalled();
+			expect(res.status).toHaveBeenCalledWith(403);
+		});
+
+		it("rejects a foreign IP origin for wildcard bindings", () => {
+			const middleware = ipAccessControl([], {
+				allowedOrigins: new Set(["http://localhost:8080", "http://192.168.1.20:8080"]),
+				allowedIpOrigin: { protocol: "http:", port: "8080" }
+			});
+			const req = { socket: { remoteAddress: "127.0.0.1" }, headers: { host: "192.168.1.20:8080", origin: "http://203.0.113.1:8080" } };
+			const res = createResponseMock();
+			const next = vi.fn();
+
+			middleware(req, res, next);
+
+			expect(next).not.toHaveBeenCalled();
+			expect(res.status).toHaveBeenCalledWith(403);
+		});
+
 		it("allows IP-literal origins for wildcard bindings", () => {
 			const middleware = ipAccessControl([], {
 				allowedOrigins: new Set(["http://localhost:8080"]),
 				allowedIpOrigin: { protocol: "http:", port: "8080" }
 			});
 			const req = {
-				socket: { remoteAddress: "192.168.1.20" },
+				socket: { remoteAddress: "192.168.1.21", localAddress: "192.168.1.20" },
 				headers: { host: "192.168.1.20:8080", origin: "http://192.168.1.20:8080" }
 			};
 			const res = createResponseMock();
@@ -196,7 +223,7 @@ describe("ip_access_control", () => {
 				allowedOrigins: new Set(["http://localhost:8080"]),
 				allowedIpOrigin: { protocol: "http:", port: "8080" }
 			});
-			const req = { socket: { remoteAddress: "192.168.1.20" }, headers: { host: "192.168.1.20:8080", origin } };
+			const req = { socket: { remoteAddress: "192.168.1.21", localAddress: "192.168.1.20" }, headers: { host: "192.168.1.20:8080", origin } };
 			const res = createResponseMock();
 			const next = vi.fn();
 
@@ -219,6 +246,34 @@ describe("ip_access_control", () => {
 
 			expect(next).toHaveBeenCalledOnce();
 			expect(res.status).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			["IPv4-mapped IPv6", "::ffff:192.168.1.20", "192.168.1.20:8080"],
+			["IPv6", "2001:db8::1", "[2001:db8::1]:8080"]
+		])("allows the local %s address without an Origin header", (description, localAddress, host) => {
+			const middleware = ipAccessControl([], {
+				allowedOrigins: new Set(["http://localhost:8080"]),
+				allowedIpOrigin: { protocol: "http:", port: "8080" }
+			});
+			const req = { socket: { remoteAddress: "127.0.0.1", localAddress }, headers: { host } };
+			const res = createResponseMock();
+			const next = vi.fn();
+
+			middleware(req, res, next);
+
+			expect(next).toHaveBeenCalledOnce();
+		});
+
+		it.each(["", "evil.example:8080", "localhost:9090", "localhost:8080@evil.example", "localhost:8080/path"])("rejects an invalid or untrusted host %s", (host) => {
+			const middleware = ipAccessControl([], { allowedOrigins: new Set(["http://localhost:8080"]) });
+			const res = createResponseMock();
+			const next = vi.fn();
+
+			middleware({ headers: { host } }, res, next);
+
+			expect(next).not.toHaveBeenCalled();
+			expect(res.status).toHaveBeenCalledWith(403);
 		});
 	});
 
@@ -271,6 +326,22 @@ describe("ip_access_control", () => {
 				socket: { remoteAddress: "203.0.113.10" },
 				headers: { host: "rebind.attacker.example:8080", origin: "http://rebind.attacker.example:8080" }
 			};
+			const callback = vi.fn();
+
+			allowRequest(req, callback);
+
+			expect(callback).toHaveBeenCalledWith("This device is not allowed to access your mirror.", false);
+		});
+
+		it.each([
+			[{ host: "rebind.attacker.example:8080" }],
+			[{ host: "localhost:8080", origin: "http://203.0.113.1:8080" }]
+		])("rejects an untrusted host or IP origin in a socket handshake", (headers) => {
+			const allowRequest = socketIpAccessControl([], {
+				allowedOrigins: new Set(["http://localhost:8080"]),
+				allowedIpOrigin: { protocol: "http:", port: "8080" }
+			});
+			const req = { socket: { remoteAddress: "127.0.0.1", localAddress: "192.168.1.20" }, headers };
 			const callback = vi.fn();
 
 			allowRequest(req, callback);
