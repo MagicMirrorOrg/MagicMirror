@@ -270,7 +270,7 @@ describe("WeatherGovProvider", () => {
 			expect(day).toHaveProperty("precipitationProbability");
 		});
 
-		it("should not skip the first day of forecast data", async () => {
+		const loadForecastDays = async () => {
 			const provider = new WeatherGovProvider({
 				lat: 40.71,
 				lon: -74.0,
@@ -290,14 +290,38 @@ describe("WeatherGovProvider", () => {
 			await provider.initialize();
 			provider.start();
 
-			const result = await dataPromise;
+			return dataPromise;
+		};
+
+		// The first period of every calendar day at the forecast location (the day is the date part of startTime).
+		const firstPeriodOfEachDay = () => forecastData.properties.periods.filter((period, index, periods) => index === 0 || period.startTime.slice(0, 10) !== periods[index - 1].startTime.slice(0, 10));
+
+		it("should not skip the first day of forecast data", async () => {
+			const result = await loadForecastDays();
 
 			// Mock data starts on 2026-02-06 ("This Afternoon").
 			// Before the fix, slice(1) dropped today, so result[0] would have been 2026-02-07.
-			const firstDate = result[0].date;
-			expect(firstDate.getFullYear()).toBe(2026);
-			expect(firstDate.getMonth()).toBe(1); // February (0-indexed)
-			expect(firstDate.getDate()).toBe(6);
+			expect(result[0].date.getTime()).toBe(new Date(forecastData.properties.periods[0].startTime).getTime());
+		});
+
+		// cspell:ignore Kolkata Kiritimati
+		it.each(["America/New_York", "UTC", "Asia/Kolkata", "Pacific/Auckland", "Pacific/Kiritimati"])("should group days by the forecast location when the computer is in %s", async (timeZone) => {
+			const originalTimeZone = process.env.TZ;
+			process.env.TZ = timeZone;
+
+			try {
+				const result = await loadForecastDays();
+				const expected = firstPeriodOfEachDay();
+
+				expect(result).toHaveLength(expected.length);
+				expect(result.map((day) => day.date.getTime())).toEqual(expected.map((period) => new Date(period.startTime).getTime()));
+			} finally {
+				if (originalTimeZone === undefined) {
+					delete process.env.TZ;
+				} else {
+					process.env.TZ = originalTimeZone;
+				}
+			}
 		});
 	});
 

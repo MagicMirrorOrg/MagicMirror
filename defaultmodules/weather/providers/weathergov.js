@@ -266,6 +266,23 @@ class WeatherGovProvider extends WeatherProvider {
 		return current;
 	}
 
+	/**
+	 * Get the calendar day and the hour of a forecast period as they are at the forecast location.
+	 * The API gives `startTime` with the location's own UTC offset (for example "2026-02-06T16:00:00-05:00").
+	 * Reading the day and hour from that text keeps the grouping independent of the timezone of the
+	 * computer running MagicMirror. Without such a text the timezone of the computer is used.
+	 * @param {string} startTime The `startTime` of a forecast period.
+	 * @param {Date} date The same moment as a Date.
+	 * @returns {{dateStr: string, hour: number}} The day as "YYYY-MM-DD" and the hour (0-23) at the forecast location.
+	 */
+	#getLocalDayAndHour (startTime, date) {
+		const match = (/^(\d{4}-\d{2}-\d{2})T(\d{2})/u).exec(startTime);
+		if (match) {
+			return { dateStr: match[1], hour: Number(match[2]) };
+		}
+		return { dateStr: getDateString(date), hour: date.getHours() };
+	}
+
 	#generateWeatherObjectsFromForecast (forecasts) {
 		const days = [];
 		let minTemp = [];
@@ -275,7 +292,7 @@ class WeatherGovProvider extends WeatherProvider {
 
 		for (const forecast of forecasts) {
 			const forecastDate = new Date(forecast.startTime);
-			const dateStr = getDateString(forecastDate);
+			const { dateStr, hour } = this.#getLocalDayAndHour(forecast.startTime, forecastDate);
 
 			if (date !== dateStr) {
 				// New day
@@ -296,7 +313,6 @@ class WeatherGovProvider extends WeatherProvider {
 			}
 
 			// Update weather type for daytime hours (8am-5pm)
-			const hour = forecastDate.getHours();
 			if (hour >= 8 && hour <= 17) {
 				weather.weatherType = this.#convertWeatherType(forecast.shortForecast, forecast.isDaytime);
 			}
