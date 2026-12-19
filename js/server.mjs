@@ -57,6 +57,25 @@ class Server {
 		const port = this.#port;
 		const configObj = this.#configObj;
 		const serverSockets = this.#serverSockets;
+		const protocol = config.useHttps ? "https" : "http";
+		const originHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+		const useWildcardAddress = ["0.0.0.0", "::"].includes(config.address);
+		if (config.address && !useWildcardAddress) {
+			originHosts.add(config.address.includes(":") ? `[${config.address}]` : config.address);
+		}
+		const allowedOrigins = new Set([...originHosts].map((host) => new URL(`${protocol}://${host}:${port}`).origin));
+		if (Array.isArray(config.allowedOrigins)) {
+			for (const origin of config.allowedOrigins) {
+				try {
+					const parsedOrigin = new URL(origin);
+					if (!["http:", "https:"].includes(parsedOrigin.protocol)) throw new Error("Unsupported origin protocol");
+					allowedOrigins.add(parsedOrigin.origin);
+				} catch {
+					Log.warn(`Invalid allowed origin: ${origin}`);
+				}
+			}
+		}
+		const allowedIpOrigin = useWildcardAddress ? { protocol: `${protocol}:`, port: new URL(`${protocol}://localhost:${port}`).port } : undefined;
 
 		return new Promise((resolve) => {
 			if (config.useHttps) {
@@ -69,7 +88,7 @@ class Server {
 				this.#server = http.Server(app);
 			}
 			const io = new SocketServer(this.#server, {
-				allowRequest: socketIpAccessControl(config.ipWhitelist, config.trustedProxies),
+				allowRequest: socketIpAccessControl(config.ipWhitelist, { trustedProxies: config.trustedProxies, allowedOrigins, allowedIpOrigin }),
 				allowEIO3: true,
 				pingInterval: 120000, // server → client ping every 2 mins
 				pingTimeout: 120000 // wait up to 2 mins for client pong
@@ -112,7 +131,7 @@ class Server {
 				Log.warn("You're using a full whitelist configuration to allow for all IPs");
 			}
 
-			app.use(ipAccessControl(config.ipWhitelist, config.trustedProxies));
+			app.use(ipAccessControl(config.ipWhitelist, { trustedProxies: config.trustedProxies, allowedOrigins, allowedIpOrigin }));
 			app.use(helmet(config.httpHeaders));
 			app.use("/js", express.static(import.meta.dirname));
 
@@ -145,7 +164,7 @@ class Server {
 				const obj = configObj.redactedConf;
 				// Functions can't survive JSON.stringify, so we wrap them in a
 				// tagged object { __mmFunction: "<source>" }. The client-side
-				// JSON reviver in main.js recognises this tag and reconstructs
+				// JSON reviver in main.js recognizes this tag and reconstructs
 				// the live function from the source string.
 				const jsonString = JSON.stringify(obj, (key, value) => {
 					if (typeof value === "function") {
