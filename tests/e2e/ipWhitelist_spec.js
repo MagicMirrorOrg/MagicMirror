@@ -114,7 +114,7 @@ describe("ipWhitelist directive configuration", () => {
 			const port = global.testPort || 8080;
 			const ip = "192.0.2.1";
 
-			const res = await fetch(`http://localhost:${port}`, {
+			const res = await fetch(`http://0.0.0.0:${port}`, {
 				headers: {
 					Host: `${ip}:${port}`,
 					Origin: `http://${ip}:${port}`
@@ -128,7 +128,7 @@ describe("ipWhitelist directive configuration", () => {
 			const port = global.testPort || 8080;
 			const hostIp = "192.0.2.1";
 
-			const res = await fetch(`http://localhost:${port}`, {
+			const res = await fetch(`http://0.0.0.0:${port}`, {
 				headers: {
 					Host: `${hostIp}:${port}`,
 					Origin: `http://203.0.113.1:${port}`
