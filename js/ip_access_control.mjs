@@ -69,16 +69,25 @@ const resolveClientIp = (req, trustedProxies = []) => {
  * @param {string} origin - Origin to check
  * @param {Set<string>} allowedOrigins - Origins derived from the server configuration
  * @param {{protocol: string, port: string}} [allowedIpOrigin] - Protocol and port for the local socket address
- * @param {string} [localAddress] - Local socket address
+ * @param {string} host - Host header to check
  * @returns {boolean} True if the origin is allowed
  */
-const isAllowedOrigin = (origin, allowedOrigins, allowedIpOrigin, localAddress) => {
+const isAllowedOrigin = (origin, allowedOrigins, allowedIpOrigin, host) => {
 	try {
 		const parsedOrigin = new URL(origin);
+
 		if (!allowedOrigins) return false;
 		if (allowedOrigins.has(parsedOrigin.origin)) return true;
-		if (!allowedIpOrigin || !localAddress || parsedOrigin.protocol !== allowedIpOrigin.protocol || parsedOrigin.port !== allowedIpOrigin.port) return false;
-		return ipaddr.process(parsedOrigin.hostname.replace(/^\[|\]$/g, "")).toString() === ipaddr.process(localAddress).toString();
+
+		if (!allowedIpOrigin
+		  || parsedOrigin.protocol !== allowedIpOrigin.protocol
+		  || parsedOrigin.port !== allowedIpOrigin.port) {
+			return false;
+		}
+
+		const parsedHost = new URL(`${allowedIpOrigin.protocol}//${host}`);
+
+		return parsedOrigin.host === parsedHost.host;
 	} catch {
 		return false;
 	}
@@ -89,20 +98,31 @@ const isAllowedOrigin = (origin, allowedOrigins, allowedIpOrigin, localAddress) 
  * @param {string} host - Host header to check
  * @param {Set<string>} allowedOrigins - Origins derived from the server configuration
  * @param {{protocol: string, port: string}} [allowedIpOrigin] - Protocol and port for the local socket address
- * @param {string} [localAddress] - Local socket address
  * @returns {boolean} True if the host is allowed
  */
-const isAllowedHost = (host, allowedOrigins, allowedIpOrigin, localAddress) => {
+const isAllowedHost = (host, allowedOrigins, allowedIpOrigin) => {
 	if (typeof host !== "string" || !host || (/[\s\\/@?#]/).test(host)) return false;
 
 	for (const allowedOrigin of allowedOrigins) {
 		try {
 			const protocol = new URL(allowedOrigin).protocol;
-			if (isAllowedOrigin(new URL(`${protocol}//${host}`).origin, allowedOrigins, allowedIpOrigin, localAddress)) return true;
+			const parsedHost = new URL(`${protocol}//${host}`);
+
+			if (allowedOrigins.has(parsedHost.origin)) return true;
+
+			if (
+				allowedIpOrigin
+				&& parsedHost.protocol === allowedIpOrigin.protocol
+				&& parsedHost.port === allowedIpOrigin.port
+			) {
+				ipaddr.process(parsedHost.hostname.replace(/^\[|\]$/g, ""));
+				return true;
+			}
 		} catch {
-			return false;
+			// Not a valid IP literal or URL
 		}
 	}
+
 	return false;
 };
 
@@ -120,7 +140,17 @@ const accessDenialReason = (req, whitelist, trustedProxies, allowedOrigins, allo
 	const localAddress = req.socket?.localAddress || req.connection?.localAddress;
 	if (allowedOrigins && !isAllowedHost(req.headers?.host, allowedOrigins, allowedIpOrigin, localAddress)) return "Host is not allowed";
 	// Strip control characters from the attacker-controlled Origin header before logging it
-	if (req.headers?.origin && !isAllowedOrigin(req.headers.origin, allowedOrigins, allowedIpOrigin, localAddress)) return `Origin ${String(req.headers.origin).replace(/[\r\n]/g, "")} is not allowed`;
+	if (
+		req.headers?.origin
+		&& !isAllowedOrigin(
+			req.headers.origin,
+			allowedOrigins,
+			allowedIpOrigin,
+			req.headers.host
+		)
+	) {
+		return `Origin ${String(req.headers.origin).replace(/[\r\n]/g, "")} is not allowed`;
+	}
 
 	if (Array.isArray(whitelist) && whitelist.length > 0) {
 		const clientIp = resolveClientIp(req, trustedProxies);
