@@ -1,10 +1,10 @@
 // Internal aliases for default and third-party CommonJS and ESM modules.
 
-const path = require("node:path");
-const Module = require("node:module");
-const { pathToFileURL } = require("node:url");
+import path from "node:path";
+import Module from "node:module";
+import { pathToFileURL } from "node:url";
 
-const root = path.join(__dirname, "..");
+const root = path.join(import.meta.dirname, "..");
 
 // Keep this list minimal; do not add new aliases without architectural review.
 const ALIASES = {
@@ -17,14 +17,14 @@ const resolved = Object.fromEntries(
 	Object.entries(ALIASES).map(([k, rel]) => [k, path.join(root, rel)])
 );
 
-// Prevent multiple patching if this file is required more than once.
+// Prevent multiple patching if this file is loaded more than once.
 if (!Module._mmAliasPatched) {
 	const origResolveFilename = Module._resolveFilename;
 	Module._resolveFilename = (request, parent, isMain, options) => {
 		if (Object.prototype.hasOwnProperty.call(resolved, request)) {
 			return resolved[request];
 		}
-		return origResolveFilename.call(this, request, parent, isMain, options);
+		return origResolveFilename.call(Module, request, parent, isMain, options);
 	};
 	Module._mmAliasPatched = true; // non-enumerable marker would be overkill here
 }

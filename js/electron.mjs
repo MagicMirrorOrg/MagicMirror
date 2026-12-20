@@ -1,4 +1,4 @@
-import "./alias-resolver.cjs";
+import "./alias-resolver.mjs";
 import electron from "electron";
 import Log from "./logger.mjs";
 import { applyElectronSwitches } from "./electron_helper.mjs";

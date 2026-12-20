@@ -5,7 +5,7 @@ import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import path from "node:path";
-import "../js/alias-resolver.cjs";
+import "../js/alias-resolver.mjs";
 import Log from "../js/logger.mjs";
 import { getConfigFilePath, getServerPort } from "#server_functions";
 

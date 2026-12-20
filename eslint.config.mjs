@@ -171,7 +171,7 @@ export default defineConfig([
 	{
 		files: ["js/node_helper.mjs", "tests/mocks/**/node_helper.js", "defaultmodules/**/*.js"],
 		rules: {
-			// MagicMirror aliases are resolved at runtime by js/alias-resolver.cjs.
+			// MagicMirror aliases are resolved at runtime by js/alias-resolver.mjs.
 			"import-x/no-unresolved": ["error", { ignore: ["^node_helper$", "^logger$"] }]
 		}
 	},
