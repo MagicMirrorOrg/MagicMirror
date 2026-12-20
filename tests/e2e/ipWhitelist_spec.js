@@ -138,6 +138,33 @@ describe("ipWhitelist directive configuration", () => {
 			expect(res.status).toBe(403);
 		});
 
+		// Tests HTTP header validation by simulating Docker port mapping without
+		// actually requiring a second host port to be opened.
+		it("should allow external IP hosts with a different port under wildcard binding", async () => {
+			const http = await import("node:http");
+			const port = global.testPort || 8080;
+			const externalPort = 9090;
+			const ip = "192.0.2.1";
+
+			const res = await new Promise((resolve, reject) => {
+				const req = http.request({
+					hostname: "0.0.0.0",
+					port,
+					path: "/",
+					method: "GET",
+					headers: {
+						Host: `${ip}:${externalPort}`,
+						Origin: `http://${ip}:${externalPort}`
+					}
+				}, resolve);
+
+				req.on("error", reject);
+				req.end();
+			});
+
+			expect(res.statusCode).toBe(200);
+		});
+
 		it("should allow only trusted IP origins to open browser WebSockets", async () => {
 			const port = global.testPort || 8080;
 			const browser = await chromium.launch({
