@@ -127,7 +127,7 @@ const getFinnishLocalTime = (value) => {
 };
 
 /**
- * Server-side weather provider for the Finnish Meteorological Institute (FMI).
+ * Weather provider for the Finnish Meteorological Institute (FMI).
  * Uses FMI Open Data for weather observations and forecasts.
  */
 class FMIProvider extends WeatherProvider {

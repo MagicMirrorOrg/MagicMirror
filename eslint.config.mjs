@@ -100,8 +100,7 @@ export default defineConfig([
 			"defaultmodules/weather/providers/weatherapi.js",
 			"defaultmodules/weather/providers/weatherbit.js",
 			"defaultmodules/weather/providers/weatherflow.js",
-			"defaultmodules/weather/providers/weathergov.js",
-			"defaultmodules/weather/providers/yr.js"
+			"defaultmodules/weather/providers/weathergov.js"
 		],
 		rules: {
 			"jsdoc/require-jsdoc": "off"

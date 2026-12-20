@@ -3,7 +3,7 @@ import { getSunTimes, isDayTime, validateCoordinates } from "../provider-utils.j
 import WeatherProvider from "../weatherprovider.js";
 
 /**
- * Server-side weather provider for SMHI (Swedish Meteorological and Hydrological Institute)
+ * Weather provider for SMHI (Swedish Meteorological and Hydrological Institute)
  * Sweden only, metric system
  *
  * API: SNOW1gv1 — https://opendata.smhi.se/metfcst/snow1gv1

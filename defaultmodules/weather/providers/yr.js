@@ -4,12 +4,17 @@ import WeatherProvider from "../weatherprovider.js";
 import HTTPFetcher from "../../../js/http_fetcher.mjs";
 
 /**
- * Server-side weather provider for Yr.no (Norwegian Meteorological Institute)
+ * Weather provider for Yr.no (Norwegian Meteorological Institute).
  * Terms of service: https://developer.yr.no/doc/TermsOfService/
  *
- * Note: Minimum update interval is 10 minutes (600000 ms) per API terms
+ * Note: Minimum update interval is 10 minutes (600000 ms) per API terms.
  */
 class YrProvider extends WeatherProvider {
+
+	/**
+	 * Creates a Yr.no provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 		this.config = {
@@ -44,6 +49,10 @@ class YrProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Validates configuration and initializes stellar and forecast fetchers.
+	 * @returns {Promise<void>}
+	 */
 	async initialize () {
 		// Yr.no requires max 4 decimal places
 		validateCoordinates(this.config, 4);
@@ -51,6 +60,10 @@ class YrProvider extends WeatherProvider {
 		this.#initializeFetcher();
 	}
 
+	/**
+	 * Fetches and caches sunrise and sunset data for the configured location.
+	 * @returns {Promise<void>}
+	 */
 	async #fetchStellarData () {
 		const today = getDateString(new Date());
 
@@ -100,6 +113,10 @@ class YrProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Initializes the forecast fetcher and response handlers.
+	 * @returns {void}
+	 */
 	#initializeFetcher () {
 		const url = this.#getForecastUrl();
 
@@ -169,6 +186,12 @@ class YrProvider extends WeatherProvider {
 		});
 	}
 
+	/**
+	 * Processes fresh or cached Yr.no forecast data.
+	 * @param {object} data The Yr.no API response.
+	 * @param {boolean} [fromCache] Whether the data came from the local cache.
+	 * @returns {Promise<void>}
+	 */
 	async #handleResponse (data, fromCache = false) {
 		try {
 			if (!data.properties || !data.properties.timeseries) {
@@ -211,6 +234,11 @@ class YrProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Converts Yr.no data into the current weather object.
+	 * @param {object} data The Yr.no API response.
+	 * @returns {object} The normalized current weather object.
+	 */
 	#generateCurrentWeather (data) {
 		const now = new Date();
 		const timeseries = data.properties.timeseries;
@@ -255,6 +283,11 @@ class YrProvider extends WeatherProvider {
 		return current;
 	}
 
+	/**
+	 * Converts Yr.no time series data into daily weather objects.
+	 * @param {object} data The Yr.no API response.
+	 * @returns {object[]} Normalized daily weather objects.
+	 */
 	#generateForecast (data) {
 		const timeseries = data.properties.timeseries;
 		const dailyData = new Map();
@@ -322,6 +355,11 @@ class YrProvider extends WeatherProvider {
 		return days.sort((a, b) => a.date - b.date);
 	}
 
+	/**
+	 * Converts Yr.no time series data into hourly weather objects.
+	 * @param {object} data The Yr.no API response.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	#generateHourly (data) {
 		const hours = [];
 		const timeseries = data.properties.timeseries;
@@ -353,6 +391,11 @@ class YrProvider extends WeatherProvider {
 		return hours;
 	}
 
+	/**
+	 * Selects the forecast period configured for current weather.
+	 * @param {object} data The forecast period data.
+	 * @returns {object} The selected forecast period.
+	 */
 	#getForecastForXHours (data) {
 		const hours = this.config.currentForecastHours;
 
@@ -367,6 +410,11 @@ class YrProvider extends WeatherProvider {
 		return data.next_6_hours || data.next_12_hours || data.next_1_hours || {};
 	}
 
+	/**
+	 * Finds cached sunrise and sunset data for a date.
+	 * @param {Date} date The date to find.
+	 * @returns {object|null} Cached stellar information, if available.
+	 */
 	#getStellarInfoForDate (date) {
 		if (!this.stellarData) return null;
 
@@ -382,6 +430,12 @@ class YrProvider extends WeatherProvider {
 		return null;
 	}
 
+	/**
+	 * Checks whether a date is between sunrise and sunset.
+	 * @param {Date} date The date and time to check.
+	 * @param {object} stellarInfo Sunrise and sunset information.
+	 * @returns {boolean} True when the time is daytime.
+	 */
 	#isDayTime (date, stellarInfo) {
 		if (!stellarInfo || !stellarInfo.sunrise || !stellarInfo.sunset) {
 			return true;
@@ -393,6 +447,12 @@ class YrProvider extends WeatherProvider {
 		return date >= sunrise && date < sunset;
 	}
 
+	/**
+	 * Converts a Yr.no symbol code into a MagicMirror weather type.
+	 * @param {string} symbolCode The Yr.no weather symbol code.
+	 * @param {boolean} isDayTime Whether the weather time is daytime.
+	 * @returns {string|null} The normalized MagicMirror weather type.
+	 */
 	#convertWeatherType (symbolCode, isDayTime) {
 		if (!symbolCode) return null;
 
@@ -437,11 +497,19 @@ class YrProvider extends WeatherProvider {
 		return mappings[symbol] || null;
 	}
 
+	/**
+	 * Builds the Yr.no location forecast URL.
+	 * @returns {string} The forecast URL.
+	 */
 	#getForecastUrl () {
 		const { lat, lon, altitude } = this.config;
 		return `${this.config.apiBase}/locationforecast/${this.config.forecastApiVersion}/complete?altitude=${altitude}&lat=${lat}&lon=${lon}`;
 	}
 
+	/**
+	 * Builds the Yr.no sunrise and sunset URL.
+	 * @returns {string} The sunrise and sunset URL.
+	 */
 	#getSunriseUrl () {
 		const { lat, lon } = this.config;
 		const today = getDateString(new Date());

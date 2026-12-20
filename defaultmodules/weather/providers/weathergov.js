@@ -4,8 +4,8 @@ import WeatherProvider from "../weatherprovider.js";
 import HTTPFetcher from "../../../js/http_fetcher.mjs";
 
 /**
- * Server-side weather provider for Weather.gov (US National Weather Service)
- * Note: Only works for US locations, no API key required
+ * Weather provider for Weather.gov (US National Weather Service).
+ * Only works for US locations and does not require an API key.
  * https://weather-gov.github.io/api/general-faqs
  */
 class WeatherGovProvider extends WeatherProvider {
