@@ -9,7 +9,7 @@ const root = path.join(__dirname, "..");
 // Keep this list minimal; do not add new aliases without architectural review.
 const ALIASES = {
 	logger: "js/logger.js",
-	node_helper: "js/node_helper.js"
+	node_helper: "js/node_helper.mjs"
 };
 
 // Resolve to absolute paths now.

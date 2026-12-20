@@ -9,7 +9,7 @@ const alias = [
 	},
 	{
 		find: "node_helper",
-		replacement: fileURLToPath(new URL("./js/node_helper.js", import.meta.url))
+		replacement: fileURLToPath(new URL("./js/node_helper.mjs", import.meta.url))
 	}
 ];
 
