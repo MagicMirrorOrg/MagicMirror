@@ -4,7 +4,7 @@ import WeatherProvider from "../weatherprovider.js";
 import HTTPFetcher from "../../../js/http_fetcher.mjs";
 
 /**
- * Server-side weather provider for Environment Canada MSC Datamart
+ * Weather provider for Environment Canada MSC Datamart
  * Canada only, no API key required (anonymous access)
  *
  * Documentation:

@@ -3,6 +3,7 @@
 import WeatherUtils from "./weatherutils.mjs";
 
 /**
+ * Stores normalized weather data and provides derived values.
  * @external Moment
  */
 class WeatherObject {
@@ -27,6 +28,10 @@ class WeatherObject {
 		this.feelsLikeTemp = null;
 	}
 
+	/**
+	 * Converts the wind direction angle to a cardinal direction.
+	 * @returns {string} The cardinal or intercardinal wind direction.
+	 */
 	cardinalWindDirection () {
 		if (this.windFromDirection > 11.25 && this.windFromDirection <= 33.75) {
 			return "NNE";
@@ -78,6 +83,10 @@ class WeatherObject {
 		return date.isBetween(this.sunrise, this.sunset) ? "sunset" : "sunrise";
 	}
 
+	/**
+	 * Returns the supplied feels-like temperature or calculates it.
+	 * @returns {number} The feels-like temperature in degrees Celsius.
+	 */
 	feelsLike () {
 		if (this.feelsLikeTemp || this.feelsLikeTemp === 0) {
 			return this.feelsLikeTemp;

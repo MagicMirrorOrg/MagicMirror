@@ -17,6 +17,10 @@ class WeatherFlowProvider extends WeatherProvider {
 		this.config = config;
 	}
 
+	/**
+	 * Initializes the fetcher after validating the API token and station ID.
+	 * @returns {void}
+	 */
 	initialize () {
 		if (!this.config.token || this.config.token === "YOUR_API_TOKEN_HERE") {
 			Log.error("[weatherflow] No API token configured. Get one at https://tempestwx.com/");

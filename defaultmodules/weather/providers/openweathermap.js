@@ -3,8 +3,8 @@ import * as weatherUtils from "../provider-utils.js";
 import WeatherProvider from "../weatherprovider.js";
 
 /**
- * Server-side weather provider for OpenWeatherMap
- * see https://openweathermap.org/
+ * Weather provider for OpenWeatherMap
+ * See https://openweathermap.org/
  */
 class OpenWeatherMapProvider extends WeatherProvider {
 	constructor (config) {

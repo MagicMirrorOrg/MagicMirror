@@ -55,7 +55,7 @@ const WEATHER_ICON_MAP = {
 };
 
 /**
- * Server-side weather provider for Buienradar
+ * Weather provider for Buienradar
  * Netherlands/Belgium only, metric system, no API key required
  * see https://buienradar.nl
  */

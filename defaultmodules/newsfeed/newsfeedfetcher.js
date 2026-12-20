@@ -135,10 +135,18 @@ class NewsfeedFetcher {
 		}
 	}
 
+	/**
+	 * Starts periodic feed fetching.
+	 * @returns {void}
+	 */
 	startFetch () {
 		this.httpFetcher.startPeriodicFetch();
 	}
 
+	/**
+	 * Broadcasts the parsed feed items to the registered callback.
+	 * @returns {void}
+	 */
 	broadcastItems () {
 		if (this.items.length <= 0) {
 			Log.info("No items to broadcast yet.");
@@ -148,12 +156,20 @@ class NewsfeedFetcher {
 		this.itemsReceivedCallback(this);
 	}
 
-	/** @param {function(NewsfeedFetcher): void} callback - Called when items are received */
+	/**
+	 * Registers a callback for received feed items.
+	 * @param {function(NewsfeedFetcher): void} callback Called when items are received.
+	 * @returns {void}
+	 */
 	onReceive (callback) {
 		this.itemsReceivedCallback = callback;
 	}
 
-	/** @param {function(NewsfeedFetcher, object): void} callback - Called on fetch error */
+	/**
+	 * Registers a callback for feed fetch errors.
+	 * @param {function(NewsfeedFetcher, object): void} callback Called on fetch error.
+	 * @returns {void}
+	 */
 	onError (callback) {
 		this.fetchFailedCallback = callback;
 	}

@@ -27,9 +27,8 @@ const ICON_MAP = {
 const ICON_SEVERITY = ["thunderstorm", "hail", "snow", "sleet", "rain", "fog", "wind", "cloudy", "partly-cloudy-day", "partly-cloudy-night", "clear-day", "clear-night"];
 
 /**
- * Server-side weather provider for Bright Sky, a free JSON API for the open
- * data of the German Meteorological Service (DWD): station observations and
- * MOSMIX forecasts. No API key required. Best coverage in Germany.
+ * Weather provider for Bright Sky, a free JSON API for open DWD station
+ * observations and MOSMIX forecasts. No API key required. Best coverage in Germany.
  * see https://brightsky.dev/
  */
 class BrightSkyProvider extends WeatherProvider {

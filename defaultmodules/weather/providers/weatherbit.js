@@ -2,10 +2,15 @@ import Log from "logger";
 import WeatherProvider from "../weatherprovider.js";
 
 /**
- * Weatherbit weather provider
+ * Provides weather data from the Weatherbit API.
  * See: https://www.weatherbit.io/
  */
 class WeatherbitProvider extends WeatherProvider {
+
+	/**
+	 * Creates a Weatherbit provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 		this.config = {
@@ -19,6 +24,10 @@ class WeatherbitProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Initializes the fetcher after validating the API key.
+	 * @returns {void}
+	 */
 	initialize () {
 		if (!this.config.apiKey || this.config.apiKey === "YOUR_API_KEY_HERE") {
 			Log.error("[weatherbit] No API key configured");
@@ -34,6 +43,10 @@ class WeatherbitProvider extends WeatherProvider {
 		this.#initializeFetcher();
 	}
 
+	/**
+	 * Initializes the JSON fetcher for the selected weather type.
+	 * @returns {void}
+	 */
 	#initializeFetcher () {
 		const url = this.#getUrl();
 
@@ -47,11 +60,19 @@ class WeatherbitProvider extends WeatherProvider {
 		}, (data) => this.#handleResponse(data));
 	}
 
+	/**
+	 * Builds the Weatherbit API URL.
+	 * @returns {string} The API URL.
+	 */
 	#getUrl () {
 		const endpoint = this.#getWeatherEndpoint();
 		return `${this.config.apiBase}${endpoint}?lat=${this.config.lat}&lon=${this.config.lon}&units=M&key=${this.config.apiKey}`;
 	}
 
+	/**
+	 * Gets the API endpoint for the configured weather type.
+	 * @returns {string} The Weatherbit endpoint path.
+	 */
 	#getWeatherEndpoint () {
 		switch (this.config.type) {
 			case "hourly":
@@ -65,6 +86,11 @@ class WeatherbitProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Processes an API response for the configured weather type.
+	 * @param {object} data The Weatherbit API response.
+	 * @returns {void}
+	 */
 	#handleResponse (data) {
 		if (!data || !data.data || data.data.length === 0) {
 			Log.error("[weatherbit] No usable data received");
@@ -100,6 +126,11 @@ class WeatherbitProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Converts current Weatherbit data into a weather object.
+	 * @param {object} data The Weatherbit API response.
+	 * @returns {object|null} The normalized weather object, or null if incomplete.
+	 */
 	#generateCurrent (data) {
 		if (!data.data[0] || typeof data.data[0].temp === "undefined") {
 			return null;
@@ -136,6 +167,11 @@ class WeatherbitProvider extends WeatherProvider {
 		return weather;
 	}
 
+	/**
+	 * Converts Weatherbit forecast data into daily weather objects.
+	 * @param {object} data The Weatherbit API response.
+	 * @returns {object[]} Normalized daily weather objects.
+	 */
 	#generateDaily (data) {
 		const days = [];
 
@@ -153,6 +189,11 @@ class WeatherbitProvider extends WeatherProvider {
 		return days;
 	}
 
+	/**
+	 * Converts Weatherbit forecast data into hourly weather objects.
+	 * @param {object} data The Weatherbit API response.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	#generateHourly (data) {
 		const hours = [];
 

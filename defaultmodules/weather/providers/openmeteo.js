@@ -6,8 +6,8 @@ const GEOCODE_BASE = "https://api.bigdatacloud.net/data/reverse-geocode-client";
 const OPEN_METEO_BASE = "https://api.open-meteo.com/v1";
 
 /**
- * Server-side weather provider for Open-Meteo
- * see https://open-meteo.com/
+ * Weather provider for Open-Meteo
+ * See https://open-meteo.com/
  */
 class OpenMeteoProvider extends WeatherProvider {
 	// https://open-meteo.com/en/docs
