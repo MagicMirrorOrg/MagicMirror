@@ -75,13 +75,10 @@ const resolveClientIp = (req, trustedProxies = []) => {
 const isAllowedOrigin = (origin, allowedOrigins, allowedIpOrigin, host) => {
 	try {
 		const parsedOrigin = new URL(origin);
-
 		if (!allowedOrigins) return false;
 		if (allowedOrigins.has(parsedOrigin.origin)) return true;
 
-		if (!allowedIpOrigin
-		  || parsedOrigin.protocol !== allowedIpOrigin.protocol
-		  || parsedOrigin.port !== allowedIpOrigin.port) {
+		if (!allowedIpOrigin || parsedOrigin.protocol !== allowedIpOrigin.protocol) {
 			return false;
 		}
 
@@ -110,11 +107,7 @@ const isAllowedHost = (host, allowedOrigins, allowedIpOrigin) => {
 
 			if (allowedOrigins.has(parsedHost.origin)) return true;
 
-			if (
-				allowedIpOrigin
-				&& parsedHost.protocol === allowedIpOrigin.protocol
-				&& parsedHost.port === allowedIpOrigin.port
-			) {
+			if (allowedIpOrigin && parsedHost.protocol === allowedIpOrigin.protocol) {
 				ipaddr.process(parsedHost.hostname.replace(/^\[|\]$/g, ""));
 				return true;
 			}
