@@ -98,9 +98,7 @@ export default defineConfig([
 			"defaultmodules/weather/providers/smhi.js",
 			"defaultmodules/weather/providers/ukmetofficedatahub.js",
 			"defaultmodules/weather/providers/weatherapi.js",
-			"defaultmodules/weather/providers/weatherbit.js",
-			"defaultmodules/weather/providers/weatherflow.js",
-			"defaultmodules/weather/providers/weathergov.js"
+			"defaultmodules/weather/providers/weatherbit.js"
 		],
 		rules: {
 			"jsdoc/require-jsdoc": "off"

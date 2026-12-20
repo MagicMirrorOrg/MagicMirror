@@ -9,6 +9,11 @@ import HTTPFetcher from "../../../js/http_fetcher.mjs";
  * https://weather-gov.github.io/api/general-faqs
  */
 class WeatherGovProvider extends WeatherProvider {
+
+	/**
+	 * Creates a Weather.gov provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 		this.config = {
@@ -31,6 +36,10 @@ class WeatherGovProvider extends WeatherProvider {
 		this.stationObsURL = null;
 	}
 
+	/**
+	 * Initializes API URLs and the data fetcher.
+	 * @returns {Promise<void>}
+	 */
 	async initialize () {
 		// Add small random delay to prevent all instances from starting simultaneously
 		// This reduces parallel DNS lookups which can cause EAI_AGAIN errors
@@ -60,6 +69,11 @@ class WeatherGovProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Categorizes an initialization error and whether it is retryable.
+	 * @param {Error & {cause?: Error}} error The initialization error.
+	 * @returns {{message: string, isRetryable: boolean}} Error details.
+	 */
 	#categorizeError (error) {
 		const cause = error.cause || error;
 		const code = cause.code || "";
@@ -89,12 +103,20 @@ class WeatherGovProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Stops scheduled initialization retries and fetch work.
+	 * @returns {void}
+	 */
 	stop () {
 		super.stop();
 		clearTimeout(this.initRetryTimer);
 		this.initRetryTimer = null;
 	}
 
+	/**
+	 * Resolves the forecast and observation URLs from Weather.gov.
+	 * @returns {Promise<void>}
+	 */
 	async #fetchWeatherGovURLs () {
 		// Step 1: Get grid point data
 		const pointsUrl = `${this.config.apiBase}${this.config.lat},${this.config.lon}`;
@@ -160,6 +182,10 @@ class WeatherGovProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Initializes the fetcher for the selected weather type.
+	 * @returns {void}
+	 */
 	#initializeFetcher () {
 		let url;
 
@@ -191,6 +217,11 @@ class WeatherGovProvider extends WeatherProvider {
 		}, (data) => this.#handleResponse(data));
 	}
 
+	/**
+	 * Processes a Weather.gov API response.
+	 * @param {object} data The API response data.
+	 * @returns {void}
+	 */
 	#handleResponse (data) {
 		try {
 			let weatherData;
@@ -233,6 +264,11 @@ class WeatherGovProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Converts current observation data into a weather object.
+	 * @param {object} currentWeatherData Current observation properties.
+	 * @returns {object} The normalized weather object.
+	 */
 	#generateWeatherObjectFromCurrentWeather (currentWeatherData) {
 		const current = {};
 
@@ -283,6 +319,11 @@ class WeatherGovProvider extends WeatherProvider {
 		return { dateStr: getDateString(date), hour: date.getHours() };
 	}
 
+	/**
+	 * Converts forecast periods into daily weather objects.
+	 * @param {object[]} forecasts Weather.gov forecast periods.
+	 * @returns {object[]} Normalized daily weather objects.
+	 */
 	#generateWeatherObjectsFromForecast (forecasts) {
 		const days = [];
 		let minTemp = [];
@@ -331,6 +372,11 @@ class WeatherGovProvider extends WeatherProvider {
 		return days;
 	}
 
+	/**
+	 * Converts forecast periods into hourly weather objects.
+	 * @param {object[]} forecasts Weather.gov hourly forecast periods.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	#generateWeatherObjectsFromHourly (forecasts) {
 		const hours = [];
 
@@ -357,6 +403,12 @@ class WeatherGovProvider extends WeatherProvider {
 		return hours;
 	}
 
+	/**
+	 * Converts a Weather.gov description into a MagicMirror weather type.
+	 * @param {string} weatherType The Weather.gov weather description.
+	 * @param {boolean} isDaytime Whether the forecast period is daytime.
+	 * @returns {string|null} The normalized MagicMirror weather type.
+	 */
 	#convertWeatherType (weatherType, isDaytime) {
 		// https://w1.weather.gov/xml/current_obs/weather.php
 
