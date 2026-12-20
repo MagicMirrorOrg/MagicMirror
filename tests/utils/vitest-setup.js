@@ -28,7 +28,7 @@ let logLevelApplied = false;
 Module.prototype.require = function (id) {
 	// Handle "logger" alias
 	if (id === "logger") {
-		const logger = originalRequire.call(this, path.resolve(__dirname, "../../js/logger.js"));
+		const logger = originalRequire.call(this, path.resolve(__dirname, "../../js/logger.mjs"));
 
 		// Suppress debug/info logs in CI to keep output clean
 		if (!logLevelApplied && process.env.CI === "true") {

@@ -6,7 +6,7 @@ import http from "node:http";
 import net from "node:net";
 import path from "node:path";
 import "../js/alias-resolver.cjs";
-import Log from "../js/logger.js";
+import Log from "../js/logger.mjs";
 import { getConfigFilePath, getServerPort } from "#server_functions";
 
 const require = createRequire(import.meta.url);

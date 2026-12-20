@@ -5,7 +5,7 @@ import { defineConfig } from "vitest/config";
 const alias = [
 	{
 		find: "logger",
-		replacement: fileURLToPath(new URL("./js/logger.js", import.meta.url))
+		replacement: fileURLToPath(new URL("./js/logger.mjs", import.meta.url))
 	},
 	{
 		find: "node_helper",

@@ -5,7 +5,7 @@ import path from "node:path";
 import express from "express";
 import helmet from "helmet";
 import { Server as SocketServer } from "socket.io";
-import Log from "./logger.js";
+import Log from "./logger.mjs";
 import { ipAccessControl, socketIpAccessControl } from "./ip_access_control.mjs";
 import vendor from "./vendor.mjs";
 import { getHtml, getVersion, getEnvVars, getServerPort, getConfigFilePath, cors } from "#server_functions";

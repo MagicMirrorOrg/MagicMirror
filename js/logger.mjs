@@ -1,13 +1,15 @@
-// Logger for MagicMirror² — works both in Node.js (CommonJS) and the browser (global).
+// Logger for MagicMirror² — works in Node.js (import or require) and in the browser (window.Log).
+const isNode = typeof window === "undefined";
+
 /**
  * Creates the logger object. Logging is disabled when running in test mode
  * (Node.js) or inside jsdom (browser).
  * @returns {object} The logger object with log level methods.
  */
 const makeLogger = () => {
-	const enableLog = typeof module !== "undefined"
+	const enableLog = isNode
 		? process.env.mmTestMode !== "true"
-		: typeof window === "object" && window.name !== "jsdom";
+		: window.name !== "jsdom";
 
 	let logLevel;
 
@@ -55,9 +57,9 @@ const makeLogger = () => {
 	return logLevel;
 };
 
-if (typeof module !== "undefined") {
+if (isNode) {
 	if (process.env.mmTestMode !== "true") {
-		const { styleText } = require("node:util");
+		const { styleText } = process.getBuiltinModule("node:util");
 
 		const LABEL_COLORS = { error: "red", warn: "yellow", debug: "bgBlue", info: "blue" };
 		const MSG_COLORS = { error: "red", warn: "yellow", info: "blue" };
@@ -76,7 +78,7 @@ if (typeof module !== "undefined") {
 				const lines = new Error().stack.split("\n");
 				for (const frame of lines) {
 					const line = frame.replaceAll("\\", "/");
-					if (line.includes("node:") || line.includes("js/logger.js") || line.includes("node_modules")) continue;
+					if (line.includes("node:") || line.includes("js/logger.mjs") || line.includes("node_modules")) continue;
 					const match = line.match(/\((.+?\.[cm]?js):\d+:\d+\)/) || line.match(/at\s+(.+?\.[cm]?js):\d+:\d+/);
 					if (match) {
 						const file = match[1];
@@ -105,9 +107,13 @@ if (typeof module !== "undefined") {
 			};
 		}
 	}
-	// Node, CommonJS
-	module.exports = makeLogger();
-} else {
-	// Browser globals
-	window.Log = makeLogger();
 }
+
+// Must run after the console patch above, because makeLogger() binds the patched methods.
+const Log = makeLogger();
+
+if (!isNode) {
+	window.Log = Log;
+}
+
+export { Log as default, Log as "module.exports" };

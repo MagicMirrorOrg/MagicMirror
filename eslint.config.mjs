@@ -120,7 +120,7 @@ export default defineConfig([
 		files: ["**/*.{js,mjs,cjs}"],
 		ignores: [
 			"clientonly/index.mjs",
-			"js/logger.js",
+			"js/logger.mjs",
 			"tests/**/*.{js,mjs,cjs}"
 		],
 		rules: { "no-console": "error" }

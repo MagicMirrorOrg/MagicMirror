@@ -1,6 +1,6 @@
 import "./alias-resolver.cjs";
 import electron from "electron";
-import Log from "./logger.js";
+import Log from "./logger.mjs";
 import { applyElectronSwitches } from "./electron_helper.mjs";
 import { getServerPort } from "#server_functions";
 

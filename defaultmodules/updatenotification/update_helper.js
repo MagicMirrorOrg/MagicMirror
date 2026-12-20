@@ -1,6 +1,6 @@
 import { exec, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import Log from "../../js/logger.js";
+import Log from "../../js/logger.mjs";
 
 const execAsync = promisify(exec);
 

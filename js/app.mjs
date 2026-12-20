@@ -5,7 +5,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { Agent, setGlobalDispatcher } from "undici";
 import packageJson from "../package.json" with { type: "json" };
-import Log from "./logger.js";
+import Log from "./logger.mjs";
 import Server from "./server.mjs";
 import { ConfigError, loadConfig, moduleHasValidPosition } from "./utils.mjs";
 import { getEnvVarsAsObj } from "#server_functions";

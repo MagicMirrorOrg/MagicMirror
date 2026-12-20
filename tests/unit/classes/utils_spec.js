@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { ConfigError, loadConfig } from "../../../js/utils.mjs";
-import Log from "../../../js/logger.js";
+import Log from "../../../js/logger.mjs";
 
 const loadConfigWithModules = (modules) => {
 	const previousConfigurationFile = global.configuration_file;

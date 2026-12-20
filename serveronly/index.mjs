@@ -1,5 +1,5 @@
 import "../js/alias-resolver.cjs";
-import Log from "../js/logger.js";
+import Log from "../js/logger.mjs";
 import app from "../js/app.mjs";
 import { getServerPort } from "#server_functions";
 

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { cpuTemperature, mem, osInfo, system, time, versions } from "systeminformation";
 import mmPackage from "../package.json" with { type: "json" };
-import Log from "./logger.js";
+import Log from "./logger.mjs";
 
 /**
  * Get the current git hash and branch of the repository.
