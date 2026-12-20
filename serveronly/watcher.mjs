@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process";
-import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import http from "node:http";
@@ -7,9 +6,8 @@ import net from "node:net";
 import path from "node:path";
 import "../js/alias-resolver.mjs";
 import Log from "../js/logger.mjs";
-import { getConfigFilePath, getServerPort } from "#server_functions";
-
-const require = createRequire(import.meta.url);
+import { loadConfig } from "../js/utils.mjs";
+import { getServerPort } from "#server_functions";
 
 const RESTART_DELAY_MS = 500;
 const PORT_CHECK_MAX_ATTEMPTS = 20;
@@ -32,9 +30,7 @@ const getServerConfig = () => {
 	}
 
 	try {
-		const configPath = getConfigFilePath();
-		delete require.cache[require.resolve(configPath)];
-		const config = require(configPath);
+		const config = loadConfig().fullConf;
 		serverConfig = {
 			port: getServerPort(config),
 			address: config.address || "localhost"
@@ -225,9 +221,7 @@ startServer();
 
 // Setup file watching based on config
 try {
-	const configPath = getConfigFilePath();
-	delete require.cache[require.resolve(configPath)];
-	const config = require(configPath);
+	const config = loadConfig().fullConf;
 
 	let watchTargets = [];
 	if (Array.isArray(config.watchTargets) && config.watchTargets.length > 0) {
