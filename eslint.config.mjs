@@ -70,6 +70,7 @@ export default defineConfig([
 			"import-x/newline-after-import": "error",
 			"import-x/first": "error",
 			"import-x/order": "error",
+			"jsdoc/require-jsdoc": ["warn", { require: { FunctionDeclaration: true, ClassDeclaration: true, MethodDefinition: true } }],
 			"max-lines-per-function": ["warn", 400],
 			"no-global-assign": "off",
 			"no-param-reassign": "error",
@@ -82,6 +83,28 @@ export default defineConfig([
 			"prefer-const": "error",
 			"prefer-template": "error",
 			"require-await": "error"
+		}
+	},
+	{
+		// Temporary list of files that still need JSDoc. Remove entries as their documentation is completed.
+		files: [
+			"defaultmodules/weather/providers/brightsky.js",
+			"defaultmodules/weather/providers/buienradar.js",
+			"defaultmodules/weather/providers/envcanada.js",
+			"defaultmodules/weather/providers/fmi.js",
+			"defaultmodules/weather/providers/openmeteo.js",
+			"defaultmodules/weather/providers/openweathermap.js",
+			"defaultmodules/weather/providers/pirateweather.js",
+			"defaultmodules/weather/providers/smhi.js",
+			"defaultmodules/weather/providers/ukmetofficedatahub.js",
+			"defaultmodules/weather/providers/weatherapi.js",
+			"defaultmodules/weather/providers/weatherbit.js",
+			"defaultmodules/weather/providers/weatherflow.js",
+			"defaultmodules/weather/providers/weathergov.js",
+			"defaultmodules/weather/providers/yr.js"
+		],
+		rules: {
+			"jsdoc/require-jsdoc": "off"
 		}
 	},
 	{
@@ -121,6 +144,7 @@ export default defineConfig([
 		},
 		extends: [vitest.configs.recommended],
 		rules: {
+			"jsdoc/require-jsdoc": "off",
 			"vitest/consistent-test-it": "error",
 			"vitest/expect-expect": [
 				"error",

@@ -7,6 +7,9 @@ import UpdateHelper from "./update_helper.js";
 
 const ONE_MINUTE = 60 * 1000;
 
+/**
+ * Coordinates update checks and notifications for the update module.
+ */
 export default class extends NodeHelper {
 	config = {};
 
@@ -18,6 +21,11 @@ export default class extends NodeHelper {
 
 	updateHelper = null;
 
+	/**
+	 * Gets the modules that should be checked for updates.
+	 * @param {string[]} modules Module names provided by the browser module.
+	 * @returns {string[]} Module names to check.
+	 */
 	getModules (modules) {
 		if (this.config.useModulesFromConfig) {
 			return modules;
@@ -33,6 +41,11 @@ export default class extends NodeHelper {
 		}
 	}
 
+	/**
+	 * Registers modules and MagicMirror with the git helper.
+	 * @param {string[]} modules Module names provided by the browser module.
+	 * @returns {Promise<void>}
+	 */
 	async configureModules (modules) {
 		for (const moduleName of this.getModules(modules)) {
 			if (!this.ignoreUpdateChecking(moduleName)) {
@@ -45,6 +58,12 @@ export default class extends NodeHelper {
 		}
 	}
 
+	/**
+	 * Handles update-related socket notifications.
+	 * @param {string} notification The notification identifier.
+	 * @param {unknown} payload The notification payload.
+	 * @returns {Promise<void>}
+	 */
 	async socketNotificationReceived (notification, payload) {
 		switch (notification) {
 			case "CONFIG": {
@@ -76,6 +95,10 @@ export default class extends NodeHelper {
 		}
 	}
 
+	/**
+	 * Checks repository status, sends notifications, and runs configured updates.
+	 * @returns {Promise<void>}
+	 */
 	async performFetch () {
 		const repos = await this.gitHelper.getRepos();
 
@@ -101,6 +124,11 @@ export default class extends NodeHelper {
 		this.scheduleNextFetch(this.config.updateInterval);
 	}
 
+	/**
+	 * Schedules the next update check.
+	 * @param {number} delay Delay until the next check in milliseconds.
+	 * @returns {void}
+	 */
 	scheduleNextFetch (delay) {
 		clearTimeout(this.updateTimer);
 
@@ -112,6 +140,11 @@ export default class extends NodeHelper {
 		);
 	}
 
+	/**
+	 * Checks whether updates should be skipped for a module.
+	 * @param {string} moduleName The module name.
+	 * @returns {boolean} True when update checks should be skipped.
+	 */
 	ignoreUpdateChecking (moduleName) {
 		// Should not check for updates for default modules
 		if (defaultModules.includes(moduleName)) {

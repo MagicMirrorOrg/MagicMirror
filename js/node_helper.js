@@ -20,15 +20,28 @@ const getAllowedSecrets = (moduleName) => {
 	return allowed;
 };
 
+/**
+ * Provides the base lifecycle and communication API for server-side modules.
+ */
 class NodeHelper {
+
+	/**
+	 * Lifecycle hook for module-specific setup. The default implementation only logs.
+	 */
 	init () {
 		Log.log("Initializing new module helper ...");
 	}
 
+	/**
+	 * Lifecycle hook called after the module helper has loaded.
+	 */
 	loaded () {
 		Log.log(`Module helper loaded: ${this.name}`);
 	}
 
+	/**
+	 * Lifecycle hook called when the module helper starts.
+	 */
 	start () {
 		Log.log(`Starting module helper: ${this.name}`);
 	}
@@ -79,23 +92,18 @@ class NodeHelper {
 		return serverModuleConfig;
 	}
 
-	/*
-	 * sendSocketNotification(notification, payload)
-	 * Send a socket notification to the node helper.
-	 *
-	 * argument notification string - The identifier of the notification.
-	 * argument payload mixed - The payload of the notification.
+	/**
+	 * Sends a socket notification to the browser-side module.
+	 * @param {string} notification The notification identifier.
+	 * @param {unknown} payload The notification payload.
 	 */
 	sendSocketNotification (notification, payload) {
 		this.io.of(this.name).emit(notification, payload);
 	}
 
-	/*
-	 * setExpressApp(app)
-	 * Sets the express app object for this module.
-	 * This allows you to host files from the created webserver.
-	 *
-	 * argument app Express app - The Express app object.
+	/**
+	 * Sets the Express app used to serve module files.
+	 * @param {import("express").Express} app The Express app.
 	 */
 	setExpressApp (app) {
 		this.expressApp = app;
@@ -103,12 +111,9 @@ class NodeHelper {
 		app.use(`/${this.name}`, express.static(`${this.path}/public`));
 	}
 
-	/*
-	 * setSocketIO(io)
-	 * Sets the socket io object for this module.
-	 * Binds message receiver.
-	 *
-	 * argument io Socket.io - The Socket io object.
+	/**
+	 * Sets Socket.IO and registers the module connection handler.
+	 * @param {import("socket.io").Server} io The Socket.IO server.
 	 */
 	setSocketIO (io) {
 		this.io = io;

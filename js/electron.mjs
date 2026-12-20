@@ -77,6 +77,11 @@ const createWindow = () => {
 		// if we are running tests and we want to mock the current date
 		const fakeNow = new Date(process.env.MOCK_DATE).valueOf();
 		Date = class extends Date {
+
+			/**
+			 * Creates a Date, using the mocked time when no arguments are passed.
+			 * @param {...unknown} args Date constructor arguments.
+			 */
 			constructor (...args) {
 				if (args.length === 0) {
 					super(fakeNow);

@@ -3,9 +3,9 @@ import { loadFileForModule } from "./loader.js";
 import { MMSocket } from "./socketclient.js";
 import { Translator } from "./translator.js";
 
-/*
- * Module Blueprint.
- * @typedef {Object} Module
+/**
+ * Provides the base state and lifecycle for browser-side modules.
+ * This is the blueprint that module implementations inherit from.
  */
 export class Module {
 

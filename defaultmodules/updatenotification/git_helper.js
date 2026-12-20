@@ -6,6 +6,9 @@ import Log from "logger";
 
 const execFile = promisify(execFileCallback);
 
+/**
+ * Tracks repositories and retrieves their available update information.
+ */
 class GitHelper {
 	constructor () {
 		this.gitRepos = [];
@@ -34,12 +37,23 @@ class GitHelper {
 		return fallbackRefDiff;
 	}
 
+	/**
+	 * Executes a git command for a module folder.
+	 * @param {string} moduleFolder The folder in which to run git.
+	 * @param {...string} args Git command arguments.
+	 * @returns {Promise<{stdout: string, stderr: string}>} The command output.
+	 */
 	async execGit (moduleFolder, ...args) {
 		const { stdout = "", stderr = "" } = await execFile("git", args, { cwd: moduleFolder });
 
 		return { stdout, stderr };
 	}
 
+	/**
+	 * Checks whether git can read the remotes of a module folder.
+	 * @param {string} moduleFolder The module folder to check.
+	 * @returns {Promise<boolean>} True when the git command succeeds.
+	 */
 	async isGitRepo (moduleFolder) {
 		const { stderr } = await this.execGit(moduleFolder, "remote", "-v");
 
@@ -52,6 +66,11 @@ class GitHelper {
 		return true;
 	}
 
+	/**
+	 * Adds a git-managed module or the MagicMirror repository to the repository list.
+	 * @param {string} moduleName The module name.
+	 * @returns {Promise<void>}
+	 */
 	async add (moduleName) {
 		let moduleFolder = `${global.root_path}`;
 
@@ -77,6 +96,11 @@ class GitHelper {
 		}
 	}
 
+	/**
+	 * Reads the branch and update status for a repository.
+	 * @param {object} repo The repository information.
+	 * @returns {Promise<object|undefined>} Branch and update status information, if available.
+	 */
 	async getStatusInfo (repo) {
 		const gitInfo = {
 			module: repo.module,
@@ -132,6 +156,11 @@ class GitHelper {
 		return gitInfo;
 	}
 
+	/**
+	 * Retrieves the available update information for a repository.
+	 * @param {object} repo The repository information.
+	 * @returns {Promise<object|undefined>} Repository update information, if available.
+	 */
 	async getRepoInfo (repo) {
 		const gitInfo = await this.getStatusInfo(repo);
 
@@ -182,6 +211,10 @@ class GitHelper {
 		}
 	}
 
+	/**
+	 * Retrieves update information for all registered repositories.
+	 * @returns {Promise<object[]>} Repository update information.
+	 */
 	async getRepos () {
 		this.gitResultList = [];
 
@@ -203,6 +236,10 @@ class GitHelper {
 		return this.gitResultList;
 	}
 
+	/**
+	 * Builds the list of available updates.
+	 * @returns {object[]} Repository updates found by the latest scan.
+	 */
 	checkUpdates () {
 		const updates = [];
 

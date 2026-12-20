@@ -14,7 +14,15 @@ const regionRegEx = /"region ([^"]*)/i;
 const indexFileName = "index.html";
 const linter = new Linter();
 
+/**
+ * Represents an error found in the MagicMirror configuration.
+ */
 class ConfigError extends Error {
+
+	/**
+	 * Creates a configuration error.
+	 * @param {string} message The error message.
+	 */
 	constructor (message) {
 		super(message);
 		this.name = "ConfigError";
