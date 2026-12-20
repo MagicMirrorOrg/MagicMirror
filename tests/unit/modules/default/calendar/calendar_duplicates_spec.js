@@ -10,7 +10,7 @@ import CalendarUtils from "../../../../../defaultmodules/calendar/calendarutils.
  */
 const loadModule = function () {
 	let definition;
-	const code = fs.readFileSync(path.join(__dirname, "../../../../../defaultmodules/calendar/calendar.js"), "utf8");
+	const code = fs.readFileSync(path.join(import.meta.dirname, "../../../../../defaultmodules/calendar/calendar.js"), "utf8");
 	vm.runInNewContext(code, {
 		CalendarUtils,
 		moment,

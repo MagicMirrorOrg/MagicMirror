@@ -1,6 +1,6 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
 
 const URL_A = "https://a.example/cal.ics";
 const URL_B = "https://b.example/cal.ics";
@@ -11,7 +11,7 @@ const URL_B = "https://b.example/cal.ics";
  */
 const loadModule = function () {
 	let definition;
-	const code = fs.readFileSync(path.join(__dirname, "../../../../../defaultmodules/calendar/calendar.js"), "utf8");
+	const code = fs.readFileSync(path.join(import.meta.dirname, "../../../../../defaultmodules/calendar/calendar.js"), "utf8");
 	vm.runInNewContext(code, {
 		URL,
 		Module: { register: (name, def) => { definition = def; } },

@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
+import { Agent } from "undici";
 import HTTPFetcher from "#http_fetcher";
 
 const TEST_URL = "http://test.example.com/data";
@@ -575,8 +576,6 @@ describe("fetch() method", () => {
 });
 
 describe("selfSignedCert dispatcher", () => {
-	const { Agent } = require("undici");
-
 	it("should set rejectUnauthorized=false when selfSignedCert is true", () => {
 		fetcher = new HTTPFetcher({
 			url: TEST_URL,
