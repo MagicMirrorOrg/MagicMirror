@@ -1,4 +1,4 @@
-const { spawnSync, spawn } = require("node:child_process");
+import { spawnSync, spawn } from "node:child_process";
 
 const delay = (time) => {
 	return new Promise((resolve) => setTimeout(resolve, time));

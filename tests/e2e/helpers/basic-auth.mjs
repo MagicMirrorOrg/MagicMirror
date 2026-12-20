@@ -1,6 +1,6 @@
-const path = require("node:path");
-const auth = require("express-basic-auth");
-const express = require("express");
+import path from "node:path";
+import auth from "express-basic-auth";
+import express from "express";
 
 const app = express();
 
@@ -20,10 +20,10 @@ for (const directory of directories) {
 
 let server;
 
-exports.listen = (...args) => {
+export const listen = (...args) => {
 	server = app.listen.apply(app, args);
 };
 
-exports.close = async () => {
+export const close = async () => {
 	await server.close();
 };

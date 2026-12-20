@@ -1,4 +1,4 @@
-const helpers = require("./helpers/global-setup");
+import * as helpers from "./helpers/global-setup.mjs";
 
 describe("config with module function", () => {
 	beforeAll(async () => {

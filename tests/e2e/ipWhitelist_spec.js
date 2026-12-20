@@ -1,7 +1,7 @@
-const http = require("node:http");
-const { networkInterfaces } = require("node:os");
-const { chromium } = require("playwright");
-const helpers = require("./helpers/global-setup");
+import http from "node:http";
+import { networkInterfaces } from "node:os";
+import { chromium } from "playwright";
+import * as helpers from "./helpers/global-setup.mjs";
 
 const lanAddress = Object.values(networkInterfaces()).flat().find((entry) => entry?.family === "IPv4" && !entry.internal)?.address;
 

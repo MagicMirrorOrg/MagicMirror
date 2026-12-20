@@ -1,7 +1,7 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const weatherUtils = require("../../../defaultmodules/weather/provider-utils");
-const helpers = require("./global-setup");
+import fs from "node:fs";
+import path from "node:path";
+import * as weatherUtils from "../../../defaultmodules/weather/provider-utils.js";
+import * as helpers from "./global-setup.mjs";
 
 /**
  * Inject mock weather data directly via socket communication
@@ -10,7 +10,7 @@ const helpers = require("./global-setup");
  * @param {string} mockDataFile - Filename of mock data
  */
 const injectMockWeatherData = async (page, mockDataFile) => {
-	const rawData = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../mocks", mockDataFile)).toString());
+	const rawData = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "../../mocks", mockDataFile)).toString());
 
 	// Validate that the fixture has at least one expected weather data type
 	if (!rawData.current && !rawData.daily && !rawData.hourly) {
@@ -86,7 +86,7 @@ const injectMockWeatherData = async (page, mockDataFile) => {
 	}, { type, data });
 };
 
-exports.startApplication = async (configFileName, mockDataFile) => {
+export const startApplication = async (configFileName, mockDataFile) => {
 	await helpers.startApplication(configFileName);
 	await helpers.getDocument();
 
@@ -103,6 +103,6 @@ exports.startApplication = async (configFileName, mockDataFile) => {
 	}
 };
 
-exports.stopApplication = async () => {
+export const stopApplication = async () => {
 	await helpers.stopApplication();
 };

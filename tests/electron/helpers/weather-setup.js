@@ -1,7 +1,7 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const weatherUtils = require("../../../defaultmodules/weather/provider-utils");
-const helpers = require("./global-setup");
+import fs from "node:fs";
+import path from "node:path";
+import * as weatherUtils from "../../../defaultmodules/weather/provider-utils.js";
+import * as helpers from "./global-setup.js";
 
 /**
  * Inject mock weather data directly via socket communication
@@ -9,7 +9,7 @@ const helpers = require("./global-setup");
  * @param {string} mockDataFile - Filename of mock data in tests/mocks
  */
 const injectMockWeatherData = async (mockDataFile) => {
-	const rawData = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../mocks", mockDataFile)).toString());
+	const rawData = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "../../mocks", mockDataFile)).toString());
 
 	const timezoneOffset = rawData.timezone_offset ? rawData.timezone_offset / 60 : 0;
 
@@ -72,7 +72,7 @@ const injectMockWeatherData = async (mockDataFile) => {
 	}, { type, data });
 };
 
-exports.getText = async (element, result) => {
+export const getText = async (element, result) => {
 	const elem = await helpers.getElement(element);
 	await expect(elem).not.toBeNull();
 	const text = await elem.textContent();
@@ -85,7 +85,7 @@ exports.getText = async (element, result) => {
 	return true;
 };
 
-exports.startApp = async (configFileName, systemDate, mockDataFile = "weather_onecall_current.json") => {
+export const startApp = async (configFileName, systemDate, mockDataFile = "weather_onecall_current.json") => {
 	await helpers.startApplication(configFileName, systemDate);
 
 	// Wait for weather module to be present in DOM

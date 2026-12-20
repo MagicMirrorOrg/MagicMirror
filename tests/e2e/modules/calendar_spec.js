@@ -1,6 +1,6 @@
-const { expect } = require("playwright/test");
-const helpers = require("../helpers/global-setup");
-const serverBasicAuth = require("../helpers/basic-auth");
+import { expect } from "playwright/test";
+import * as helpers from "../helpers/global-setup.mjs";
+import * as serverBasicAuth from "../helpers/basic-auth.mjs";
 
 describe("Calendar module", () => {
 	let page;

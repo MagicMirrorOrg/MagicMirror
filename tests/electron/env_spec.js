@@ -1,5 +1,5 @@
-const events = require("node:events");
-const helpers = require("./helpers/global-setup");
+import events from "node:events";
+import * as helpers from "./helpers/global-setup.js";
 
 describe("Electron app environment", () => {
 	beforeEach(async () => {
