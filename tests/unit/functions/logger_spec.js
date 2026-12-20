@@ -1,8 +1,8 @@
-const { execFileSync } = require("node:child_process");
-const path = require("node:path");
+import { execFileSync } from "node:child_process";
+import path from "node:path";
 
 describe("logger caller prefixes", () => {
-	const loggerPath = path.resolve(__dirname, "../../../js/logger.mjs");
+	const loggerPath = path.resolve(import.meta.dirname, "../../../js/logger.mjs");
 
 	it.each(["js", "mjs", "cjs"])("recognizes .%s callers", (extension) => {
 		const windowsScript = `C:\\MagicMirror\\js\\probe.${extension}`;

@@ -1,8 +1,9 @@
-const fs = require("node:fs");
-const path = require("node:path");
+import fs from "node:fs";
+import path from "node:path";
+import packageJson from "../../../package.json" with { type: "json" };
 
-const root_path = path.join(__dirname, "../../..");
-const version = require(`${root_path}/package.json`).version;
+const root_path = path.join(import.meta.dirname, "../../..");
+const version = packageJson.version;
 
 describe("'global.root_path' set in js/app.mjs", () => {
 	const expectedSubPaths = ["modules", "serveronly", "js", "js/app.mjs", "js/main.js", "js/electron.mjs", "config"];

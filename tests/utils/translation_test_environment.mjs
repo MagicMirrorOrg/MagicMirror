@@ -1,7 +1,7 @@
-const path = require("node:path");
-const { pathToFileURL } = require("node:url");
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 
-const TRANSLATOR_MODULE_URL = pathToFileURL(path.join(__dirname, "..", "..", "js", "translator.js")).href;
+const TRANSLATOR_MODULE_URL = pathToFileURL(path.join(import.meta.dirname, "..", "..", "js", "translator.js")).href;
 
 /**
  * Reset mutable Translator state between tests.
@@ -33,7 +33,7 @@ const setupTranslationTestEnvironment = (port = 3000) => {
 	}
 };
 
-module.exports = {
+export {
 	setupTranslationTestEnvironment,
 	TRANSLATOR_MODULE_URL,
 	resetTranslatorState

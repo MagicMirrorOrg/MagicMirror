@@ -1,4 +1,4 @@
-const { execFileSync } = require("node:child_process");
+import { execFileSync } from "node:child_process";
 
 describe("SystemInformation", () => {
 	it("should output system information", () => {

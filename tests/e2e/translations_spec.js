@@ -8,7 +8,7 @@ const {
 	setupTranslationTestEnvironment,
 	TRANSLATOR_MODULE_URL,
 	resetTranslatorState
-} = require("../utils/translation_test_environment");
+} = require("../utils/translation_test_environment.mjs");
 
 /**
  * Create a fresh Translator state for each test.

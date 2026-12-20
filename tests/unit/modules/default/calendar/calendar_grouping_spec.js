@@ -6,7 +6,7 @@ import CalendarUtils from "../../../../../defaultmodules/calendar/calendarutils.
 
 const TODAY = moment("2026-11-19T08:00:00");
 const CALENDAR_URL = "fixture://test";
-const FILE = path.join(__dirname, "../../../../../defaultmodules/calendar/calendar.js");
+const FILE = path.join(import.meta.dirname, "../../../../../defaultmodules/calendar/calendar.js");
 
 const loadCalendar = function (config, events) {
 	let definition;
