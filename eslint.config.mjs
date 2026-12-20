@@ -11,7 +11,7 @@ import stylistic from "@stylistic/eslint-plugin";
 import vitest from "@vitest/eslint-plugin";
 
 export default defineConfig([
-	globalIgnores(["config/**", "coverage/**", "modules/**/*", "tests/configs/config_variables.js", "tests/mocks/**/package.json", "defaultmodules/*/package.json"]),
+	globalIgnores(["config/**", "coverage/**", "modules/**/*", "tests/configs/config_variables.js", "tests/configs/package.json", "tests/mocks/**/package.json", "defaultmodules/*/package.json"]),
 	{
 		files: ["**/*.css"],
 		language: "css/css",
