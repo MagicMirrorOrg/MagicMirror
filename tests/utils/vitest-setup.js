@@ -3,10 +3,10 @@
  * This allows require("logger") to work in unit tests
  */
 
-const Module = require("node:module");
-const path = require("node:path");
+import Module from "node:module";
+import path from "node:path";
 
-vi.doMock(path.resolve(__dirname, "../..", "js", "socketclient.js"), () => ({
+vi.doMock(path.resolve(import.meta.dirname, "../..", "js", "socketclient.js"), () => ({
 	io () {},
 	MMSocket () {}
 }));
@@ -28,7 +28,7 @@ let logLevelApplied = false;
 Module.prototype.require = function (id) {
 	// Handle "logger" alias
 	if (id === "logger") {
-		const logger = originalRequire.call(this, path.resolve(__dirname, "../../js/logger.mjs"));
+		const logger = originalRequire.call(this, path.resolve(import.meta.dirname, "../../js/logger.mjs"));
 
 		// Suppress debug/info logs in CI to keep output clean
 		if (!logLevelApplied && process.env.CI === "true") {

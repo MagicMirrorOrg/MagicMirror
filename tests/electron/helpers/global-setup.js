@@ -1,9 +1,9 @@
 // see https://playwright.dev/docs/api/class-electronapplication
 // https://github.com/microsoft/playwright/issues/6347#issuecomment-1085850728
 // https://www.anycodings.com/1questions/958135/can-i-set-the-date-for-playwright-browser
-const { _electron: electron } = require("playwright");
+import { _electron as electron } from "playwright";
 
-exports.startApplication = async (configFilename, systemDate = null, electronParams = [], timezone = "GMT") => {
+export const startApplication = async (configFilename, systemDate = null, electronParams = [], timezone = "GMT") => {
 	global.electronApp = null;
 	global.page = null;
 	process.env.MM_CONFIG_FILE = configFilename;
@@ -54,7 +54,7 @@ exports.startApplication = async (configFilename, systemDate = null, electronPar
 	}
 };
 
-exports.stopApplication = async (timeout = 10000) => {
+export const stopApplication = async (timeout = 10000) => {
 	const app = global.electronApp;
 	global.electronApp = null;
 	global.page = null;
@@ -85,7 +85,7 @@ exports.stopApplication = async (timeout = 10000) => {
 	}
 };
 
-exports.getElement = async (selector, state = "visible") => {
+export const getElement = async (selector, state = "visible") => {
 	expect(global.page).not.toBeNull();
 	const elem = global.page.locator(selector);
 	await elem.waitFor({ state: state });
