@@ -3,7 +3,7 @@ import { getSunTimes } from "../provider-utils.js";
 import WeatherProvider from "../weatherprovider.js";
 
 /**
- * UK Met Office Data Hub provider
+ * Provides weather data from the UK Met Office Data Hub.
  * For more information: https://www.metoffice.gov.uk/services/data/datapoint/notifications/weather-datahub
  *
  * Data available:
@@ -14,6 +14,11 @@ import WeatherProvider from "../weatherprovider.js";
  * Free accounts limited to 360 requests/day per service (once every 4 minutes)
  */
 class UkMetOfficeDataHubProvider extends WeatherProvider {
+
+	/**
+	 * Creates a UK Met Office Data Hub provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 		this.config = {
@@ -27,6 +32,10 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Initializes the fetcher after validating the API key.
+	 * @returns {void}
+	 */
 	initialize () {
 		if (!this.config.apiKey || this.config.apiKey === "YOUR_API_KEY_HERE") {
 			Log.error("[ukmetofficedatahub] No API key configured");
@@ -42,6 +51,10 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		this.#initializeFetcher();
 	}
 
+	/**
+	 * Initializes the JSON fetcher for the configured weather type.
+	 * @returns {void}
+	 */
 	#initializeFetcher () {
 		const forecastType = this.#getForecastType();
 		const url = this.#getUrl(forecastType);
@@ -57,6 +70,10 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		}, (data) => this.#handleResponse(data));
 	}
 
+	/**
+	 * Gets the API forecast type for the configured weather type.
+	 * @returns {string} The Data Hub forecast type.
+	 */
 	#getForecastType () {
 		switch (this.config.type) {
 			case "hourly":
@@ -70,12 +87,22 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Builds the Data Hub forecast URL.
+	 * @param {string} forecastType The Data Hub forecast type.
+	 * @returns {string} The API URL.
+	 */
 	#getUrl (forecastType) {
 		const base = this.config.apiBase.endsWith("/") ? this.config.apiBase : `${this.config.apiBase}/`;
 		const queryStrings = `?latitude=${this.config.lat}&longitude=${this.config.lon}&includeLocationName=true`;
 		return `${base}${forecastType}${queryStrings}`;
 	}
 
+	/**
+	 * Processes a Data Hub API response.
+	 * @param {object} data The API response data.
+	 * @returns {void}
+	 */
 	#handleResponse (data) {
 		if (!data || !data.features || !data.features[0] || !data.features[0].properties || !data.features[0].properties.timeSeries || data.features[0].properties.timeSeries.length === 0) {
 			Log.error("[ukmetofficedatahub] No usable data received");
@@ -117,6 +144,11 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Converts hourly Data Hub data into the current weather object.
+	 * @param {object} data The API response data.
+	 * @returns {object|null} The normalized current weather object.
+	 */
 	#generateCurrent (data) {
 		const timeSeries = data.features[0].properties.timeSeries;
 		const now = new Date();
@@ -179,6 +211,11 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		return current;
 	}
 
+	/**
+	 * Converts Data Hub data into daily weather objects.
+	 * @param {object} data The API response data.
+	 * @returns {object[]} Normalized daily weather objects.
+	 */
 	#generateDaily (data) {
 		const timeSeries = data.features[0].properties.timeSeries;
 		const days = [];
@@ -212,6 +249,11 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		return days;
 	}
 
+	/**
+	 * Converts Data Hub data into hourly weather objects.
+	 * @param {object} data The API response data.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	#generateHourly (data) {
 		const timeSeries = data.features[0].properties.timeSeries;
 		const hours = [];

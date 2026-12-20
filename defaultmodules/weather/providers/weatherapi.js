@@ -4,7 +4,15 @@ import WeatherProvider from "../weatherprovider.js";
 
 const WEATHER_API_BASE = "https://api.weatherapi.com/v1";
 
+/**
+ * Provides weather data from WeatherAPI.com.
+ */
 class WeatherAPIProvider extends WeatherProvider {
+
+	/**
+	 * Creates a WeatherAPI provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 		this.config = {
@@ -21,12 +29,20 @@ class WeatherAPIProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Validates configuration and initializes the JSON fetcher.
+	 * @returns {void}
+	 */
 	initialize () {
 		this.#validateConfig();
 		this.#initializeFetcher();
 	}
 
 
+	/**
+	 * Normalizes and validates the provider configuration.
+	 * @returns {void}
+	 */
 	#validateConfig () {
 		this.config.type = `${this.config.type ?? ""}`.trim().toLowerCase();
 
@@ -47,6 +63,10 @@ class WeatherAPIProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Initializes the WeatherAPI forecast fetcher.
+	 * @returns {void}
+	 */
 	#initializeFetcher () {
 		const url = this.#getUrl();
 
@@ -58,6 +78,11 @@ class WeatherAPIProvider extends WeatherProvider {
 		}, (data) => this.#handleResponse(data));
 	}
 
+	/**
+	 * Processes an API response for the configured weather type.
+	 * @param {object} data The WeatherAPI response.
+	 * @returns {void}
+	 */
 	#handleResponse (data) {
 		let parsedData;
 
@@ -105,6 +130,10 @@ class WeatherAPIProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Builds the query parameters for the WeatherAPI forecast request.
+	 * @returns {string} URL-encoded query parameters.
+	 */
 	#getQueryParameters () {
 		const maxEntries = Number.isFinite(this.config.maxEntries)
 			? Math.max(1, this.config.maxEntries)
@@ -134,10 +163,19 @@ class WeatherAPIProvider extends WeatherProvider {
 			.join("&");
 	}
 
+	/**
+	 * Builds the WeatherAPI forecast URL.
+	 * @returns {string} The API URL.
+	 */
 	#getUrl () {
 		return `${this.config.apiBase}/forecast.json?${this.#getQueryParameters()}`;
 	}
 
+	/**
+	 * Normalizes the location, current, and forecast response sections.
+	 * @param {object} responseData The raw WeatherAPI response.
+	 * @returns {object} The normalized API response.
+	 */
 	#parseResponse (responseData) {
 		responseData.location ??= {};
 		responseData.current ??= {};
@@ -175,6 +213,12 @@ class WeatherAPIProvider extends WeatherProvider {
 		return responseData;
 	}
 
+	/**
+	 * Parses a 12-hour sunrise or sunset value.
+	 * @param {object} forecastDay The forecast day containing astronomy data.
+	 * @param {"sunrise"|"sunset"} key The astronomy field to parse.
+	 * @returns {Date|null} The parsed local date and time.
+	 */
 	#parseSunDatetime (forecastDay, key) {
 		const timeValue = forecastDay?.astro?.[key];
 		if (!timeValue || !forecastDay?.date) {
@@ -198,11 +242,22 @@ class WeatherAPIProvider extends WeatherProvider {
 		return date;
 	}
 
+	/**
+	 * Converts a response value to a finite number.
+	 * @param {unknown} value The response value.
+	 * @returns {number|null} The parsed number, or null when invalid.
+	 */
 	#toNumber (value) {
 		const number = parseFloat(value);
 		return Number.isFinite(number) ? number : null;
 	}
 
+	/**
+	 * Gets the highest valid rain or snow probability.
+	 * @param {unknown} rainProbability Rain probability value.
+	 * @param {unknown} snowProbability Snow probability value.
+	 * @returns {number|null} The highest probability, or null when none is valid.
+	 */
 	#maxPrecipitationProbability (rainProbability, snowProbability) {
 		const probabilities = [rainProbability, snowProbability]
 			.map((probability) => this.#toNumber(probability))
@@ -211,6 +266,11 @@ class WeatherAPIProvider extends WeatherProvider {
 		return probabilities.length > 0 ? Math.max(...probabilities) : null;
 	}
 
+	/**
+	 * Converts current WeatherAPI data into a weather object.
+	 * @param {object} data The normalized API response.
+	 * @returns {object} The normalized current weather object.
+	 */
 	#generateCurrent (data) {
 		const weather = data.forecast.forecastday[0] ?? {};
 		const current = data.current ?? {};
@@ -261,6 +321,11 @@ class WeatherAPIProvider extends WeatherProvider {
 		return currentWeather;
 	}
 
+	/**
+	 * Converts WeatherAPI forecast data into daily weather objects.
+	 * @param {object} data The normalized API response.
+	 * @returns {object[]} Normalized daily weather objects.
+	 */
 	#generateDaily (data) {
 		const days = [];
 		const forecastDays = data.forecast.forecastday ?? [];
@@ -328,6 +393,11 @@ class WeatherAPIProvider extends WeatherProvider {
 		return days;
 	}
 
+	/**
+	 * Converts WeatherAPI forecast data into hourly weather objects.
+	 * @param {object} data The normalized API response.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	#generateHourly (data) {
 		const hours = [];
 		const nowStart = new Date();
@@ -396,6 +466,12 @@ class WeatherAPIProvider extends WeatherProvider {
 		return hours;
 	}
 
+	/**
+	 * Converts a WeatherAPI condition code into a MagicMirror weather type.
+	 * @param {number} weatherCode The WeatherAPI condition code.
+	 * @param {boolean} isDayTime Whether the weather time is daytime.
+	 * @returns {string|null} The normalized MagicMirror weather type.
+	 */
 	#convertWeatherType (weatherCode, isDayTime) {
 		const weatherConditions = {
 			1000: { day: "day-sunny", night: "night-clear" },
