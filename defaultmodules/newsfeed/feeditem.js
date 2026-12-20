@@ -71,7 +71,7 @@ const isValidDate = (value) => value instanceof Date && !Number.isNaN(value.getT
  * @param {string} [text] - The raw date text from the feed.
  * @returns {Date} The parsed date, invalid if the text cannot be parsed.
  */
-const parseRawDate = (text = "") => new Date(text.replace(/\s+CEST$/i, " +0200").replace(/\s+CET$/i, " +0100"));
+const parseRawDate = (text = "") => new Date(text.trim().replace(/\s+CEST$/i, " +0200").replace(/\s+CET$/i, " +0100"));
 
 // feedparser returns null for dates it cannot parse, so fall back to the raw feed text (see danmactough/node-feedparser#309).
 const RAW_DATE_FIELDS = ["rss:pubdate", "atom:published", "dc:date", "atom:updated"];
@@ -82,9 +82,19 @@ const RAW_DATE_FIELDS = ["rss:pubdate", "atom:published", "dc:date", "atom:updat
  * @returns {string|null} The date as ISO string, or null when no valid date is found.
  */
 const getPubdate = (item) => {
-	const rawDates = RAW_DATE_FIELDS.map((field) => parseRawDate(item[field]?.["#"]));
-	const date = [item.pubdate, item.date, ...rawDates].find(isValidDate);
-	return date ? date.toISOString() : null;
+	const parsedDate = [item.pubdate, item.date].find(isValidDate);
+	if (parsedDate) {
+		return parsedDate.toISOString();
+	}
+
+	for (const field of RAW_DATE_FIELDS) {
+		const rawDate = parseRawDate(item[field]?.["#"]);
+		if (isValidDate(rawDate)) {
+			return rawDate.toISOString();
+		}
+	}
+
+	return null;
 };
 
 /**
