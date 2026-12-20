@@ -93,6 +93,10 @@ describe("feeditem.normalizeFeedItem", () => {
 		["raw CET", { "rss:pubdate": cet }, "2026-12-09T14:11:16.000Z"],
 		["raw CEST", { "rss:pubdate": { "#": "Wed, 09 Jun 2027 15:11:16 CEST" } }, "2027-06-09T13:11:16.000Z"],
 		["raw Atom CET", { "atom:published": cet }, "2026-12-09T14:11:16.000Z"],
+		["raw Dublin Core CET", { "dc:date": cet }, "2026-12-09T14:11:16.000Z"],
+		["raw Atom updated CET", { "atom:updated": cet }, "2026-12-09T14:11:16.000Z"],
+		["raw CET with trailing whitespace", { "rss:pubdate": { "#": "Wed, 09 Dec 2026 15:11:16 CET " } }, "2026-12-09T14:11:16.000Z"],
+		["raw CEST with trailing whitespace", { "rss:pubdate": { "#": "Wed, 09 Jun 2027 15:11:16 CEST " } }, "2027-06-09T13:11:16.000Z"],
 		["no date", {}, null],
 		["only invalid dates", { pubdate: invalid, date: invalid }, null],
 		["an unknown zone", { "rss:pubdate": { "#": "Wed, 09 Dec 2026 15:11:16 BST" } }, null]
