@@ -1,6 +1,6 @@
-const fs = require("node:fs");
-const { expect } = require("playwright/test");
-const helpers = require("../helpers/global-setup");
+import fs from "node:fs";
+import { expect } from "playwright/test";
+import * as helpers from "../helpers/global-setup.mjs";
 
 const runTests = () => {
 	let page;

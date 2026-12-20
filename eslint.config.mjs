@@ -176,7 +176,7 @@ export default defineConfig([
 		}
 	},
 	{
-		files: ["tests/e2e/**/*.js"],
+		files: ["tests/e2e/**/*.{js,mjs}"],
 		extends: [playwright.configs["flat/recommended"]],
 		rules: {
 

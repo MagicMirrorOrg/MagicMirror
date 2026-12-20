@@ -1,14 +1,17 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const { pathToFileURL } = require("node:url");
-const helmet = require("helmet");
-const express = require("express");
-const translations = require("../../translations/translations");
-const {
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import helmet from "helmet";
+import express from "express";
+import {
 	setupTranslationTestEnvironment,
 	TRANSLATOR_MODULE_URL,
 	resetTranslatorState
-} = require("../utils/translation_test_environment.mjs");
+} from "../utils/translation_test_environment.mjs";
+
+// translations.js is a dual browser/CommonJS file without ESM exports.
+const translations = createRequire(import.meta.url)("../../translations/translations");
 
 /**
  * Create a fresh Translator state for each test.
@@ -31,7 +34,7 @@ describe("translations", () => {
 			res.header("Access-Control-Allow-Origin", "*");
 			next();
 		});
-		app.use("/translations", express.static(path.join(__dirname, "..", "..", "translations")));
+		app.use("/translations", express.static(path.join(import.meta.dirname, "..", "..", "translations")));
 
 		server = app.listen(3000);
 	});
@@ -68,7 +71,7 @@ describe("translations", () => {
 			// module.js and translator.js are ES modules that read these globals at call time.
 			Translator = await getFreshTranslator();
 
-			const modulePath = pathToFileURL(path.join(__dirname, "..", "..", "js", "module.js")).href;
+			const modulePath = pathToFileURL(path.join(import.meta.dirname, "..", "..", "js", "module.js")).href;
 			({ Module } = await import(modulePath));
 		});
 

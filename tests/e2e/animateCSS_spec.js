@@ -1,5 +1,5 @@
-const { expect } = require("playwright/test");
-const helpers = require("./helpers/global-setup");
+import { expect } from "playwright/test";
+import * as helpers from "./helpers/global-setup.mjs";
 
 // Validate Animate.css integration for compliments module using class toggling.
 // Assertions focus on animation class toggling, not timing or computed styles.

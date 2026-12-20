@@ -69,6 +69,8 @@ export default defineConfig({
 					name: "e2e",
 					globals: true,
 					environment: "node",
+					// app.mjs must run natively, not inside Vite's module loader.
+					server: { deps: { external: [/tests\/e2e\/helpers\//] } },
 					setupFiles: ["./tests/utils/vitest-setup.js"],
 					include: ["tests/e2e/**/*_spec.js"],
 					testTimeout: 60000,

@@ -1,8 +1,8 @@
-const { spawn, spawnSync } = require("node:child_process");
-const path = require("node:path");
-const { chromium } = require("playwright");
+import { spawn, spawnSync } from "node:child_process";
+import path from "node:path";
+import { chromium } from "playwright";
 
-const root = path.resolve(__dirname, "../../");
+const root = path.resolve(import.meta.dirname, "../../");
 
 const waitForServer = async (port) => {
 	for (let attempt = 0; attempt < 100; attempt++) {

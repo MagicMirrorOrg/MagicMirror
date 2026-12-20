@@ -1,6 +1,6 @@
-const { expect } = require("playwright/test");
-const helpers = require("../helpers/global-setup");
-const weatherFunc = require("../helpers/weather-functions");
+import { expect } from "playwright/test";
+import * as helpers from "../helpers/global-setup.mjs";
+import * as weatherFunc from "../helpers/weather-functions.mjs";
 
 describe("Weather module: Weather Hourly Forecast", () => {
 	let page;

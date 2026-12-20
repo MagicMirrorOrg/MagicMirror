@@ -1,9 +1,11 @@
+import { spawn, spawnSync } from "node:child_process";
+
 const delay = (time) => {
 	return new Promise((resolve) => setTimeout(resolve, time));
 };
 
 const runConfigCheck = async () => {
-	const serverProcess = await require("node:child_process").spawnSync("node", ["--run", "config:check"], { env: process.env });
+	const serverProcess = await spawnSync("node", ["--run", "config:check"], { env: process.env });
 	return await serverProcess.status;
 };
 
@@ -16,7 +18,7 @@ describe("App environment", () => {
 
 		process.env.MM_CONFIG_FILE = "tests/configs/default.js";
 		process.env.MM_PORT = testPort.toString();
-		serverProcess = await require("node:child_process").spawn("node", ["--run", "server"], { env: process.env, detached: true });
+		serverProcess = await spawn("node", ["--run", "server"], { env: process.env, detached: true });
 		// we have to wait until the server is started
 		await delay(2000);
 	});
