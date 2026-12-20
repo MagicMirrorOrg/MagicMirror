@@ -1,17 +1,16 @@
-import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import helmet from "helmet";
 import express from "express";
+import "../../translations/translations.js";
 import {
 	setupTranslationTestEnvironment,
 	TRANSLATOR_MODULE_URL,
 	resetTranslatorState
 } from "../utils/translation_test_environment.mjs";
 
-// translations.js is a dual browser/CommonJS file without ESM exports.
-const translations = createRequire(import.meta.url)("../../translations/translations");
+const { translations } = globalThis;
 
 /**
  * Create a fresh Translator state for each test.
