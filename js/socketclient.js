@@ -1,4 +1,4 @@
-import "./logger.js";
+import "./logger.mjs";
 
 if (!globalThis.config?.basePath) {
 	globalThis.config = { basePath: location.pathname.replace(/[^/]*$/, "") };

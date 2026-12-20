@@ -1,15 +1,15 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-// MagicMirror aliases that js/alias-resolver.cjs provides at runtime.
+// MagicMirror aliases that js/alias-resolver.mjs provides at runtime.
 const alias = [
 	{
 		find: "logger",
-		replacement: fileURLToPath(new URL("./js/logger.js", import.meta.url))
+		replacement: fileURLToPath(new URL("./js/logger.mjs", import.meta.url))
 	},
 	{
 		find: "node_helper",
-		replacement: fileURLToPath(new URL("./js/node_helper.js", import.meta.url))
+		replacement: fileURLToPath(new URL("./js/node_helper.mjs", import.meta.url))
 	}
 ];
 

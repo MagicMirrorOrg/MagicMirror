@@ -4,7 +4,7 @@ import { styleText } from "node:util";
 import Module from "node:module";
 import globals from "globals";
 import { Linter } from "eslint";
-import Log from "./logger.js";
+import Log from "./logger.mjs";
 import defaults from "./defaults.mjs";
 import { clock as deprecatedClock, configs as deprecatedConfigs } from "./deprecated.mjs";
 import { getConfigFilePath } from "#server_functions";

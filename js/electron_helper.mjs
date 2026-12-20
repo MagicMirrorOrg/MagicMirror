@@ -1,4 +1,4 @@
-import Log from "./logger.js";
+import Log from "./logger.mjs";
 
 /**
  * Applies Electron command-line switches from config.

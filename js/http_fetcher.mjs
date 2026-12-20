@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import undici from "undici";
-import Log from "./logger.js";
+import Log from "./logger.mjs";
 import { getUserAgent } from "#server_functions";
 
 const { fetch: undiciFetch, Agent } = undici;

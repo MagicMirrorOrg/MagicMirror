@@ -1,5 +1,5 @@
 import ipaddr from "ipaddr.js";
-import Log from "./logger.js";
+import Log from "./logger.mjs";
 
 /**
  * Checks if a client IP matches any entry in the whitelist

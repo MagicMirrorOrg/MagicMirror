@@ -1,9 +1,10 @@
 import { createRequire } from "node:module";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import "../../js/alias-resolver.mjs";
 
 const require = createRequire(import.meta.url);
 const Log = require("logger");
-const NodeHelper = require("../../js/node_helper.js");
+const NodeHelper = require("../../js/node_helper.mjs");
 const helpers = require("./helpers/global-setup.js");
 
 describe("App restart lifecycle", () => {

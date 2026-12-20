@@ -1,6 +1,6 @@
-const express = require("express");
-const Log = require("logger");
-const { replaceSecretPlaceholder } = require("#server_functions");
+import express from "express";
+import Log from "logger";
+import { replaceSecretPlaceholder } from "#server_functions";
 
 /**
  * Determine which secrets a module is allowed to restore. A module may only
@@ -190,4 +190,4 @@ class NodeHelper {
 	}
 }
 
-module.exports = NodeHelper;
+export { NodeHelper as default, NodeHelper as "module.exports" };

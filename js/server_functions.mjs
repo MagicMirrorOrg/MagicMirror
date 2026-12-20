@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import ipaddr from "ipaddr.js";
 import undici from "undici";
-import Log from "./logger.js";
+import Log from "./logger.mjs";
 
 const startUp = new Date();
 

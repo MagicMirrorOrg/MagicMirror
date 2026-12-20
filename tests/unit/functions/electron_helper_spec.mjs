@@ -1,4 +1,4 @@
-import Log from "../../../js/logger.js";
+import Log from "../../../js/logger.mjs";
 import { applyElectronSwitches } from "../../../js/electron_helper.mjs";
 
 describe("electron switches", () => {
