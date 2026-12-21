@@ -27,11 +27,16 @@ const ICON_MAP = {
 const ICON_SEVERITY = ["thunderstorm", "hail", "snow", "sleet", "rain", "fog", "wind", "cloudy", "partly-cloudy-day", "partly-cloudy-night", "clear-day", "clear-night"];
 
 /**
- * Weather provider for Bright Sky, a free JSON API for open DWD station
- * observations and MOSMIX forecasts. No API key required. Best coverage in Germany.
- * see https://brightsky.dev/
+ * Weather provider for Bright Sky, using DWD station observations and MOSMIX
+ * forecasts. No API key is required, and coverage is best in Germany.
+ * See https://brightsky.dev/.
  */
 class BrightSkyProvider extends WeatherProvider {
+
+	/**
+	 * Creates a Bright Sky provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 		this.config = {
@@ -46,6 +51,10 @@ class BrightSkyProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Validates configuration and initializes the forecast fetcher.
+	 * @returns {Promise<void>}
+	 */
 	async initialize () {
 		try {
 			validateCoordinates(this.config);
@@ -63,6 +72,10 @@ class BrightSkyProvider extends WeatherProvider {
 		}, (data) => this.#handleResponse(data));
 	}
 
+	/**
+	 * Resolves a city name for the configured coordinates.
+	 * @returns {Promise<void>}
+	 */
 	async #fetchLocation () {
 		const params = new URLSearchParams({
 			latitude: this.config.lat,
@@ -111,6 +124,11 @@ class BrightSkyProvider extends WeatherProvider {
 		return `${this.config.apiBase}/weather?${params}`;
 	}
 
+	/**
+	 * Processes a Bright Sky API response.
+	 * @param {object} data The API response data.
+	 * @returns {void}
+	 */
 	#handleResponse (data) {
 		try {
 			let weatherData;
@@ -139,10 +157,20 @@ class BrightSkyProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Sends an error to the registered callback.
+	 * @param {string} message The error message.
+	 * @returns {void}
+	 */
 	#sendError (message) {
 		this.onErrorCallback?.({ message, translationKey: ERROR_TRANSLATION_KEY });
 	}
 
+	/**
+	 * Converts a current Bright Sky record into a weather object.
+	 * @param {object} record The current weather record.
+	 * @returns {object} The normalized current weather object.
+	 */
 	#generateCurrentWeather (record) {
 		const date = new Date(record.timestamp);
 		const { sunrise, sunset } = getSunTimes(date, this.config.lat, this.config.lon);
@@ -162,6 +190,11 @@ class BrightSkyProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Converts Bright Sky records into hourly weather objects.
+	 * @param {object[]} records Hourly weather records.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	#generateHourlyForecast (records) {
 		const now = new Date();
 
@@ -212,6 +245,12 @@ class BrightSkyProvider extends WeatherProvider {
 			.filter((day) => day !== null);
 	}
 
+	/**
+	 * Aggregates hourly records into one daily weather object.
+	 * @param {string} key The local calendar date.
+	 * @param {object[]} records Records belonging to that day.
+	 * @returns {object|null} The aggregated daily weather object.
+	 */
 	#aggregateDay (key, records) {
 		const temperatures = records.map((record) => record.temperature).filter(Number.isFinite);
 		if (temperatures.length === 0) return null;
@@ -239,11 +278,22 @@ class BrightSkyProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Sums numeric values from matching records.
+	 * @param {object[]} records Weather records.
+	 * @param {string} field The numeric field to sum.
+	 * @returns {number|null} The sum, or null when no values exist.
+	 */
 	#sum (records, field) {
 		const values = records.map((record) => record[field]).filter(Number.isFinite);
 		return values.length > 0 ? values.reduce((total, value) => total + value, 0) : null;
 	}
 
+	/**
+	 * Finds the most frequent, most severe weather icon.
+	 * @param {object[]} records Weather records.
+	 * @returns {string|undefined} The selected icon, if available.
+	 */
 	#mostFrequentIcon (records) {
 		const counts = new Map();
 		for (const { icon } of records) {
@@ -253,10 +303,21 @@ class BrightSkyProvider extends WeatherProvider {
 		return [...counts.entries()].sort((a, b) => b[1] - a[1] || rank(a[0]) - rank(b[0]))[0]?.[0];
 	}
 
+	/**
+	 * Converts kilometers per hour to meters per second.
+	 * @param {number} kmh Wind speed in kilometers per hour.
+	 * @returns {number|null} Wind speed in meters per second.
+	 */
 	#toMs (kmh) {
 		return Number.isFinite(kmh) ? convertKmhToMs(kmh) : null;
 	}
 
+	/**
+	 * Converts a Bright Sky icon into a MagicMirror weather type.
+	 * @param {string} icon The Bright Sky icon name.
+	 * @param {boolean} dayTime Whether the weather time is daytime.
+	 * @returns {string|null} The normalized MagicMirror weather type.
+	 */
 	#convertWeatherType (icon, dayTime) {
 		const mapping = ICON_MAP[icon];
 		if (!mapping) return null;

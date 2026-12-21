@@ -6,8 +6,8 @@ const GEOCODE_BASE = "https://api.bigdatacloud.net/data/reverse-geocode-client";
 const OPEN_METEO_BASE = "https://api.open-meteo.com/v1";
 
 /**
- * Weather provider for Open-Meteo
- * See https://open-meteo.com/
+ * Weather provider for the Open-Meteo APIs.
+ * See https://open-meteo.com/.
  */
 class OpenMeteoProvider extends WeatherProvider {
 	// https://open-meteo.com/en/docs
@@ -90,6 +90,10 @@ class OpenMeteoProvider extends WeatherProvider {
 		"et0_fao_evapotranspiration"
 	];
 
+	/**
+	 * Creates an Open-Meteo provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 		this.config = {
@@ -104,11 +108,19 @@ class OpenMeteoProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Resolves the location name and initializes the forecast fetcher.
+	 * @returns {Promise<void>}
+	 */
 	async initialize () {
 		await this.#fetchLocation();
 		this.#initializeFetcher();
 	}
 
+	/**
+	 * Resolves a city name for the configured coordinates.
+	 * @returns {Promise<void>}
+	 */
 	async #fetchLocation () {
 		const url = `${GEOCODE_BASE}?latitude=${this.config.lat}&longitude=${this.config.lon}&localityLanguage=${this.config.lang || "en"}`;
 
@@ -131,6 +143,10 @@ class OpenMeteoProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Initializes the JSON fetcher for the selected weather type.
+	 * @returns {void}
+	 */
 	#initializeFetcher () {
 		const url = this.#getUrl();
 
@@ -142,6 +158,11 @@ class OpenMeteoProvider extends WeatherProvider {
 		}, (data) => this.#handleResponse(data));
 	}
 
+	/**
+	 * Processes an Open-Meteo API response.
+	 * @param {object} data The API response data.
+	 * @returns {void}
+	 */
 	#handleResponse (data) {
 		const parsedData = this.#parseWeatherApiResponse(data);
 
@@ -187,6 +208,10 @@ class OpenMeteoProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Builds query parameters for the selected weather type.
+	 * @returns {string} URL-encoded query parameters.
+	 */
 	#getQueryParameters () {
 		let maxNumberOfDays = this.config.maxNumberOfDays;
 
@@ -238,10 +263,19 @@ class OpenMeteoProvider extends WeatherProvider {
 			.join("&");
 	}
 
+	/**
+	 * Builds the Open-Meteo forecast URL.
+	 * @returns {string} The API URL.
+	 */
 	#getUrl () {
 		return `${this.config.apiBase}/forecast?${this.#getQueryParameters()}`;
 	}
 
+	/**
+	 * Transposes Open-Meteo array data into indexed objects.
+	 * @param {object} data Array-based hourly or daily API data.
+	 * @returns {object[]} Transposed data rows.
+	 */
 	#transposeDataMatrix (data) {
 		return data.time.map((_, index) => Object.keys(data).reduce((row, key) => {
 			const value = data[key][index];
@@ -254,6 +288,11 @@ class OpenMeteoProvider extends WeatherProvider {
 		}, {}));
 	}
 
+	/**
+	 * Validates and normalizes an Open-Meteo API response.
+	 * @param {object} data The raw API response.
+	 * @returns {object|null} The normalized response, or null when invalid.
+	 */
 	#parseWeatherApiResponse (data) {
 		const validByType = {
 			current: data.current_weather && data.current_weather.time,
@@ -282,6 +321,12 @@ class OpenMeteoProvider extends WeatherProvider {
 		return data;
 	}
 
+	/**
+	 * Converts an Open-Meteo weather code into a MagicMirror weather type.
+	 * @param {number} weathercode The Open-Meteo weather code.
+	 * @param {boolean} isDayTime Whether the weather time is daytime.
+	 * @returns {string|null} The normalized MagicMirror weather type.
+	 */
 	#convertWeatherType (weathercode, isDayTime) {
 		const weatherConditions = {
 			0: "clear",
@@ -350,11 +395,23 @@ class OpenMeteoProvider extends WeatherProvider {
 		return mappings[weatherConditions[`${weathercode}`]] || "na";
 	}
 
+	/**
+	 * Checks whether a date is between sunrise and sunset.
+	 * @param {Date} date The date and time to check.
+	 * @param {Date} sunrise Sunrise time.
+	 * @param {Date} sunset Sunset time.
+	 * @returns {boolean} True when the time is daytime.
+	 */
 	#isDayTime (date, sunrise, sunset) {
 		const time = date.getTime();
 		return time >= sunrise.getTime() && time < sunset.getTime();
 	}
 
+	/**
+	 * Converts current Open-Meteo data into a weather object.
+	 * @param {object} parsedData The normalized API response.
+	 * @returns {object} The normalized current weather object.
+	 */
 	#generateWeatherDayFromCurrentWeather (parsedData) {
 		// Basic current weather data
 		const current = {
@@ -408,6 +465,11 @@ class OpenMeteoProvider extends WeatherProvider {
 		return current;
 	}
 
+	/**
+	 * Converts Open-Meteo daily data into weather objects.
+	 * @param {object} parsedData The normalized API response.
+	 * @returns {object[]} Normalized daily weather objects.
+	 */
 	#generateWeatherObjectsFromForecast (parsedData) {
 		return parsedData.daily.map((weather) => ({
 			date: weather.time,
@@ -427,6 +489,11 @@ class OpenMeteoProvider extends WeatherProvider {
 		}));
 	}
 
+	/**
+	 * Converts Open-Meteo hourly data into weather objects.
+	 * @param {object} parsedData The normalized API response.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	#generateWeatherObjectsFromHourly (parsedData) {
 		const hours = [];
 		const now = new Date();

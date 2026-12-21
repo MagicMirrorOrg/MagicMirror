@@ -3,10 +3,15 @@ import * as weatherUtils from "../provider-utils.js";
 import WeatherProvider from "../weatherprovider.js";
 
 /**
- * Weather provider for OpenWeatherMap
- * See https://openweathermap.org/
+ * Weather provider for the OpenWeatherMap APIs.
+ * See https://openweathermap.org/.
  */
 class OpenWeatherMapProvider extends WeatherProvider {
+
+	/**
+	 * Creates an OpenWeatherMap provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 		this.config = {
@@ -24,6 +29,10 @@ class OpenWeatherMapProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Validates callbacks and API configuration, then initializes the fetcher.
+	 * @returns {void}
+	 */
 	initialize () {
 		// Validate callbacks exist
 		if (typeof this.onErrorCallback !== "function") {
@@ -43,6 +52,10 @@ class OpenWeatherMapProvider extends WeatherProvider {
 	}
 
 
+	/**
+	 * Initializes the JSON fetcher for the selected endpoint.
+	 * @returns {void}
+	 */
 	#initializeFetcher () {
 		const url = this.#getUrl();
 
@@ -54,6 +67,11 @@ class OpenWeatherMapProvider extends WeatherProvider {
 		}, (data) => this.#handleResponse(data));
 	}
 
+	/**
+	 * Processes an OpenWeatherMap API response.
+	 * @param {object} data The API response data.
+	 * @returns {void}
+	 */
 	#handleResponse (data) {
 		try {
 			let weatherData;
@@ -107,6 +125,11 @@ class OpenWeatherMapProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Converts current OpenWeatherMap data into a weather object.
+	 * @param {object} data The current-weather API response.
+	 * @returns {object} The normalized current weather object.
+	 */
 	#generateWeatherObjectFromCurrentWeather (data) {
 		const timezoneOffsetMinutes = (data.timezone ?? 0) / 60;
 
@@ -130,6 +153,11 @@ class OpenWeatherMapProvider extends WeatherProvider {
 		return weather;
 	}
 
+	/**
+	 * Extracts rain and snow precipitation from a forecast entry.
+	 * @param {object} forecast A 3-hour forecast entry.
+	 * @returns {{rain: number, snow: number, precipitationAmount: number, hasPrecipitation: boolean}} Extracted precipitation values.
+	 */
 	#extractThreeHourPrecipitation (forecast) {
 		const rain = Number.parseFloat(forecast.rain?.["3h"] ?? "") || 0;
 		const snow = Number.parseFloat(forecast.snow?.["3h"] ?? "") || 0;
@@ -143,6 +171,11 @@ class OpenWeatherMapProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Converts 3-hour forecast entries into hourly weather objects.
+	 * @param {object} data The forecast API response.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	#generateHourlyWeatherObjectsFromForecast (data) {
 		const timezoneOffsetSeconds = data.city?.timezone ?? 0;
 		const timezoneOffsetMinutes = timezoneOffsetSeconds / 60;
@@ -173,6 +206,11 @@ class OpenWeatherMapProvider extends WeatherProvider {
 		});
 	}
 
+	/**
+	 * Converts 3-hour forecast entries into daily weather objects.
+	 * @param {object} data The forecast API response.
+	 * @returns {object[]} Normalized daily weather objects.
+	 */
 	#generateDailyWeatherObjectsFromForecast (data) {
 		const timezoneOffsetSeconds = data.city?.timezone ?? 0;
 		const timezoneOffsetMinutes = timezoneOffsetSeconds / 60;
@@ -224,6 +262,11 @@ class OpenWeatherMapProvider extends WeatherProvider {
 		}));
 	}
 
+	/**
+	 * Converts One Call API data into current, hourly, and daily objects.
+	 * @param {object} data The One Call API response.
+	 * @returns {{current: object, hours: object[], days: object[]}} Normalized weather data.
+	 */
 	#generateWeatherObjectsFromOnecall (data) {
 		let precip;
 
@@ -327,10 +370,18 @@ class OpenWeatherMapProvider extends WeatherProvider {
 		return { current, hours, days };
 	}
 
+	/**
+	 * Builds the selected OpenWeatherMap API URL.
+	 * @returns {string} The API URL.
+	 */
 	#getUrl () {
 		return this.config.apiBase + this.config.apiVersion + this.config.weatherEndpoint + this.#getParams();
 	}
 
+	/**
+	 * Builds query parameters for the selected endpoint.
+	 * @returns {string} The URL query string.
+	 */
 	#getParams () {
 		let params = "?";
 

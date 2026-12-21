@@ -31,7 +31,15 @@ const PRECIP_VALUE_MAP = {
 	pmax: "precipitation_amount_max"
 };
 
+/**
+ * Provides weather data from the Swedish Meteorological and Hydrological Institute.
+ */
 class SMHIProvider extends WeatherProvider {
+
+	/**
+	 * Creates an SMHI provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 		this.config = {
@@ -50,6 +58,10 @@ class SMHIProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Validates configuration and initializes the forecast fetcher.
+	 * @returns {void}
+	 */
 	initialize () {
 		try {
 			// SMHI requires max 6 decimal places
@@ -67,6 +79,10 @@ class SMHIProvider extends WeatherProvider {
 	}
 
 
+	/**
+	 * Initializes the JSON fetcher for the SMHI forecast.
+	 * @returns {void}
+	 */
 	#initializeFetcher () {
 		const url = this.#getUrl();
 
@@ -77,6 +93,11 @@ class SMHIProvider extends WeatherProvider {
 		}, (data) => this.#handleResponse(data));
 	}
 
+	/**
+	 * Processes an SMHI API response.
+	 * @param {object} data The API response data.
+	 * @returns {void}
+	 */
 	#handleResponse (data) {
 		try {
 			if (!data.timeSeries || !Array.isArray(data.timeSeries)) {
@@ -122,16 +143,34 @@ class SMHIProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Converts the time series entry closest to now into current weather.
+	 * @param {object[]} timeSeries SMHI time series entries.
+	 * @param {object} coordinates The resolved coordinates.
+	 * @returns {object} The normalized current weather object.
+	 */
 	#generateCurrentWeather (timeSeries, coordinates) {
 		const closest = this.#getClosestToCurrentTime(timeSeries);
 		return this.#convertWeatherDataToObject(closest, coordinates);
 	}
 
+	/**
+	 * Converts SMHI time series data into daily weather objects.
+	 * @param {object[]} timeSeries SMHI time series entries.
+	 * @param {object} coordinates The resolved coordinates.
+	 * @returns {object[]} Normalized daily weather objects.
+	 */
 	#generateForecast (timeSeries, coordinates) {
 		const filled = this.#fillInGaps(timeSeries);
 		return this.#convertWeatherDataGroupedBy(filled, coordinates, "day");
 	}
 
+	/**
+	 * Converts SMHI time series data into hourly weather objects.
+	 * @param {object[]} timeSeries SMHI time series entries.
+	 * @param {object} coordinates The resolved coordinates.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	#generateHourly (timeSeries, coordinates) {
 		const filled = this.#fillInGaps(timeSeries);
 		return this.#convertWeatherDataGroupedBy(filled, coordinates, "hour");
@@ -226,6 +265,13 @@ class SMHIProvider extends WeatherProvider {
 		return current;
 	}
 
+	/**
+	 * Groups normalized SMHI weather objects by day or hour.
+	 * @param {object[]} allWeatherData Normalized weather objects.
+	 * @param {object} coordinates Resolved latitude and longitude.
+	 * @param {string} [groupBy] Period used for grouping: day or hour.
+	 * @returns {object[]} Aggregated daily or hourly weather objects.
+	 */
 	#convertWeatherDataGroupedBy (allWeatherData, coordinates, groupBy = "day") {
 		const result = [];
 		let currentWeather = null;
@@ -281,6 +327,13 @@ class SMHIProvider extends WeatherProvider {
 		return result;
 	}
 
+	/**
+	 * Checks whether two dates belong to the same output period.
+	 * @param {Date} date1 The first date.
+	 * @param {Date} date2 The second date.
+	 * @param {string} groupBy The period name, usually day or hour.
+	 * @returns {boolean} True when both dates belong to the same period.
+	 */
 	#isSamePeriod (date1, date2, groupBy) {
 		if (groupBy === "hour") {
 			return date1.getFullYear() === date2.getFullYear()
@@ -449,10 +502,10 @@ class SMHIProvider extends WeatherProvider {
 	}
 
 	/**
-	 * Build SNOW1gv1 forecast URL.
-	 * Changed from: pmp3g/version/2
-	 * Changed to:   snow1g/version/1
-	 * @returns {string} The full SNOW1gv1 API URL for the configured coordinates.
+	 * Builds the SNOW1gv1 forecast URL for the configured coordinates.
+	 * The endpoint uses `snow1g/version/1`, replacing the deprecated
+	 * `pmp3g/version/2` endpoint.
+	 * @returns {string} The full SNOW1gv1 API URL.
 	 */
 	#getUrl () {
 		const lon = this.config.lon.toFixed(6);
