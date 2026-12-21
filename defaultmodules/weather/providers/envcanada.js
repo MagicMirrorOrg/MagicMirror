@@ -4,17 +4,18 @@ import WeatherProvider from "../weatherprovider.js";
 import HTTPFetcher from "../../../js/http_fetcher.mjs";
 
 /**
- * Weather provider for Environment Canada MSC Datamart
- * Canada only, no API key required (anonymous access)
- *
+ * Weather provider for Environment Canada's MSC Datamart for Canada.
+ * Anonymous access requires the `siteCode` and `provCode` configuration values.
  * Documentation:
  * https://dd.weather.gc.ca/citypage_weather/schema/
  * https://eccc-msc.github.io/open-data/msc-datamart/readme_en/
- *
- * Requires siteCode and provCode config parameters
- * See https://dd.weather.gc.ca/citypage_weather/docs/site_list_en.csv
  */
 class EnvCanadaProvider extends WeatherProvider {
+
+	/**
+	 * Creates an Environment Canada provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 		this.config = {
@@ -29,17 +30,30 @@ class EnvCanadaProvider extends WeatherProvider {
 		this.cacheCurrentTemp = null;
 	}
 
+	/**
+	 * Validates configuration and initializes the hourly index fetcher.
+	 * @returns {void}
+	 */
 	initialize () {
 		this.#validateConfig();
 		this.#initializeFetcher();
 	}
 
+	/**
+	 * Validates the required site and province codes.
+	 * @returns {void}
+	 * @throws {Error} If required configuration is missing.
+	 */
 	#validateConfig () {
 		if (!this.config.siteCode || !this.config.provCode) {
 			throw new Error("siteCode and provCode are required");
 		}
 	}
 
+	/**
+	 * Initializes hourly index and city page fetch handlers.
+	 * @returns {void}
+	 */
 	#initializeFetcher () {
 		this.fetcher = new HTTPFetcher({
 			urlFactory: () => this.#getIndexUrl(),
@@ -91,6 +105,11 @@ class EnvCanadaProvider extends WeatherProvider {
 		});
 	}
 
+	/**
+	 * Fetches and processes an Environment Canada city page.
+	 * @param {string} url The city page URL.
+	 * @returns {Promise<void>}
+	 */
 	async #fetchCityPage (url) {
 		try {
 			const response = await fetch(url);
@@ -113,6 +132,11 @@ class EnvCanadaProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Parses the city page for the configured weather type.
+	 * @param {string} xml The city page XML.
+	 * @returns {object|object[]|null} Normalized weather data.
+	 */
 	#parseWeatherData (xml) {
 		switch (this.config.type) {
 			case "current":
@@ -128,6 +152,11 @@ class EnvCanadaProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Converts the city page XML into current weather data.
+	 * @param {string} xml The city page XML.
+	 * @returns {object} The normalized current weather object.
+	 */
 	#generateCurrentWeather (xml) {
 		const current = { date: new Date() };
 
@@ -214,6 +243,11 @@ class EnvCanadaProvider extends WeatherProvider {
 		return current;
 	}
 
+	/**
+	 * Converts city page XML forecast entries into daily data.
+	 * @param {string} xml The city page XML.
+	 * @returns {object[]} Normalized daily weather objects.
+	 */
 	#generateForecast (xml) {
 		const days = [];
 		const forecasts = xml.match(/<forecast>(.*?)<\/forecast>/gs) || [];
@@ -261,6 +295,15 @@ class EnvCanadaProvider extends WeatherProvider {
 		return days;
 	}
 
+	/**
+	 * Extracts minimum and maximum temperatures from forecast entries.
+	 * @param {object} weather The target weather object.
+	 * @param {string[]} forecasts Forecast XML fragments.
+	 * @param {number} index Forecast entry index.
+	 * @param {boolean} hasToday Whether the first forecast represents today.
+	 * @param {number|null} currentTemp Current temperature fallback.
+	 * @returns {void}
+	 */
 	#extractForecastTemps (weather, forecasts, index, hasToday, currentTemp) {
 		let tempToday = null;
 		let tempTonight = null;
@@ -287,6 +330,13 @@ class EnvCanadaProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Extracts precipitation probability from forecast entries.
+	 * @param {object} weather The target weather object.
+	 * @param {string[]} forecasts Forecast XML fragments.
+	 * @param {number} index Forecast entry index.
+	 * @returns {void}
+	 */
 	#extractForecastPrecip (weather, forecasts, index) {
 		const precips = [];
 
@@ -305,6 +355,11 @@ class EnvCanadaProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Converts city page XML into hourly weather objects.
+	 * @param {string} xml The city page XML.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	#generateHourly (xml) {
 		const hours = [];
 		const hourlyMatches = xml.matchAll(/<hourlyForecast[^>]*dateTimeUTC="([^"]*)"[^>]*>(.*?)<\/hourlyForecast>/gs);
@@ -330,16 +385,32 @@ class EnvCanadaProvider extends WeatherProvider {
 		return hours;
 	}
 
+	/**
+	 * Extracts the first XML capture for a regular expression.
+	 * @param {string} text The XML text.
+	 * @param {RegExp} pattern The matching pattern.
+	 * @returns {string|null} The extracted value.
+	 */
 	#extract (text, pattern) {
 		const match = text.match(pattern);
 		return match ? match[1].trim() : null;
 	}
 
+	/**
+	 * Builds the hourly MSC Datamart index URL.
+	 * @returns {string} The index URL.
+	 */
 	#getIndexUrl () {
 		const hour = new Date().toISOString().substring(11, 13);
 		return `https://dd.weather.gc.ca/today/citypage_weather/${this.config.provCode}/${hour}/`;
 	}
 
+	/**
+	 * Finds the city page XML URL in an MSC index response.
+	 * @param {string} html The index HTML.
+	 * @param {string} indexURL The base index URL.
+	 * @returns {string|null} The city page URL, if available.
+	 */
 	#extractCityPageURL (html, indexURL) {
 		// New format: {timestamp}_MSC_CitypageWeather_{siteCode}_en.xml
 		const pattern = `[^"]*_MSC_CitypageWeather_${this.config.siteCode}_en\\.xml`;
@@ -352,6 +423,11 @@ class EnvCanadaProvider extends WeatherProvider {
 		return null;
 	}
 
+	/**
+	 * Parses an Environment Canada UTC timestamp.
+	 * @param {string} timeStr The timestamp in YYYYMMDDHHmmss format.
+	 * @returns {Date} The parsed UTC date.
+	 */
 	#parseECTime (timeStr) {
 		if (!timeStr || timeStr.length < 12) return new Date();
 
@@ -366,6 +442,11 @@ class EnvCanadaProvider extends WeatherProvider {
 		return new Date(Date.UTC(y, m, d, h, min, s));
 	}
 
+	/**
+	 * Converts an Environment Canada icon code into a weather type.
+	 * @param {string|number} iconCode The Environment Canada icon code.
+	 * @returns {string|null} The normalized MagicMirror weather type.
+	 */
 	#convertWeatherType (iconCode) {
 		const code = parseInt(iconCode, 10);
 		const map = {

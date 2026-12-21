@@ -86,22 +86,6 @@ export default defineConfig([
 		}
 	},
 	{
-		// Temporary list of files that still need JSDoc. Remove entries as their documentation is completed.
-		files: [
-			"defaultmodules/weather/providers/brightsky.js",
-			"defaultmodules/weather/providers/buienradar.js",
-			"defaultmodules/weather/providers/envcanada.js",
-			"defaultmodules/weather/providers/fmi.js",
-			"defaultmodules/weather/providers/openmeteo.js",
-			"defaultmodules/weather/providers/openweathermap.js",
-			"defaultmodules/weather/providers/pirateweather.js",
-			"defaultmodules/weather/providers/smhi.js"
-		],
-		rules: {
-			"jsdoc/require-jsdoc": "off"
-		}
-	},
-	{
 		files: [
 			"js/main.js",
 			"js/module.js",

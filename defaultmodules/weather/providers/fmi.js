@@ -127,10 +127,16 @@ const getFinnishLocalTime = (value) => {
 };
 
 /**
- * Weather provider for the Finnish Meteorological Institute (FMI).
- * Uses FMI Open Data for weather observations and forecasts.
+ * Weather provider for the Finnish Meteorological Institute (FMI) Open Data API.
+ * Provides weather observations and forecasts.
+ * See https://www.ilmatieteenlaitos.fi/avoin-data.
  */
 class FMIProvider extends WeatherProvider {
+
+	/**
+	 * Creates an FMI provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 
@@ -143,6 +149,10 @@ class FMIProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Validates configuration and initializes the observation or forecast fetcher.
+	 * @returns {void}
+	 */
 	initialize () {
 		try {
 			validateCoordinates(this.config);
@@ -168,6 +178,10 @@ class FMIProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Initializes the current-weather observation fetcher.
+	 * @returns {void}
+	 */
 	#initializeObservationFetcher () {
 		if (this.config.type !== "current") {
 			return;
@@ -217,6 +231,10 @@ class FMIProvider extends WeatherProvider {
 		});
 	}
 
+	/**
+	 * Initializes the hourly or daily forecast fetcher.
+	 * @returns {void}
+	 */
 	#initializeForecastFetcher () {
 		this.fetcher = new HTTPFetcher({
 			urlFactory: () => this.buildForecastUrl(),
@@ -259,6 +277,11 @@ class FMIProvider extends WeatherProvider {
 		});
 	}
 
+	/**
+	 * Converts selected FMI observations into a current weather object.
+	 * @param {object} selectedStation Observation data for the selected station.
+	 * @returns {object} The normalized current weather object.
+	 */
 	generateCurrentWeather (selectedStation) {
 		const { values } = selectedStation;
 
@@ -362,6 +385,11 @@ class FMIProvider extends WeatherProvider {
 		return observations;
 	}
 
+	/**
+	 * Parses FMI forecast XML into time-indexed measurements.
+	 * @param {string} xml The FMI forecast XML.
+	 * @returns {object[]} Parsed forecast measurements grouped by time.
+	 */
 	parseForecastXml (xml) {
 		const forecastsByTime = new Map();
 		const observationPattern
@@ -390,6 +418,11 @@ class FMIProvider extends WeatherProvider {
 		);
 	}
 
+	/**
+	 * Converts parsed FMI measurements into hourly weather objects.
+	 * @param {object[]} forecasts Parsed forecast measurements.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	generateHourlyForecast (forecasts) {
 		return forecasts.map((forecast) => ({
 			date: new Date(forecast.time),
@@ -404,6 +437,11 @@ class FMIProvider extends WeatherProvider {
 		}));
 	}
 
+	/**
+	 * Converts parsed FMI measurements into daily weather objects.
+	 * @param {object[]} forecasts Parsed forecast measurements.
+	 * @returns {object[]} Normalized daily weather objects.
+	 */
 	generateDailyForecast (forecasts) {
 		const dayMap = new Map();
 

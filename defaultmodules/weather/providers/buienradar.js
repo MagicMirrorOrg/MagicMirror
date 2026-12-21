@@ -55,11 +55,16 @@ const WEATHER_ICON_MAP = {
 };
 
 /**
- * Weather provider for Buienradar
- * Netherlands/Belgium only, metric system, no API key required
- * see https://buienradar.nl
+ * Weather provider for Buienradar in the Netherlands and Belgium.
+ * Uses metric units and does not require an API key.
+ * See https://buienradar.nl.
  */
 class BuienradarProvider extends WeatherProvider {
+
+	/**
+	 * Creates a Buienradar provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 		this.config = {
@@ -72,6 +77,10 @@ class BuienradarProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Validates configuration and initializes the JSON fetcher.
+	 * @returns {void}
+	 */
 	initialize () {
 		if (!this.config.locationId) {
 			Log.error("[buienradar] No locationId configured");
@@ -83,6 +92,10 @@ class BuienradarProvider extends WeatherProvider {
 	}
 
 
+	/**
+	 * Initializes the Buienradar JSON fetcher.
+	 * @returns {void}
+	 */
 	#initializeFetcher () {
 		this._createJSONFetcher({
 			url: this.#getUrl(),
@@ -92,6 +105,11 @@ class BuienradarProvider extends WeatherProvider {
 		}, (data) => this.#handleResponse(data));
 	}
 
+	/**
+	 * Processes a Buienradar API response.
+	 * @param {object} data The API response data.
+	 * @returns {void}
+	 */
 	#handleResponse (data) {
 		try {
 			if (!Array.isArray(data?.days) || data.days.length === 0) {
@@ -125,6 +143,11 @@ class BuienradarProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Sends an error to the registered callback.
+	 * @param {string} message The error message.
+	 * @returns {void}
+	 */
 	#sendErrorCallback (message) {
 		if (this.onErrorCallback) {
 			this.onErrorCallback({
@@ -134,12 +157,22 @@ class BuienradarProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Sets the display name for the selected location.
+	 * @param {object} location Buienradar location data.
+	 * @returns {void}
+	 */
 	#setLocationName (location) {
 		if (location?.name) {
 			this.locationName = location.name;
 		}
 	}
 
+	/**
+	 * Converts a Buienradar day into the current weather object.
+	 * @param {object} day Buienradar day data.
+	 * @returns {object} The normalized current weather object.
+	 */
 	#generateCurrentWeather (day) {
 		const closestHour = this.#getClosestHour(day.hours ?? []);
 		const weather = this.#parseHour(closestHour);
@@ -159,12 +192,22 @@ class BuienradarProvider extends WeatherProvider {
 		return weather;
 	}
 
+	/**
+	 * Converts Buienradar day data into daily weather objects.
+	 * @param {object[]} days Buienradar day data.
+	 * @returns {object[]} Normalized daily weather objects.
+	 */
 	#generateDailyForecast (days) {
 		return days
 			.slice(0, this.config.maxEntries)
 			.map((day) => this.#parseDay(day));
 	}
 
+	/**
+	 * Converts Buienradar hour data into hourly weather objects.
+	 * @param {object[]} days Buienradar day data containing hours.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	#generateHourlyForecast (days) {
 		const hours = [];
 
@@ -180,6 +223,11 @@ class BuienradarProvider extends WeatherProvider {
 		return hours;
 	}
 
+	/**
+	 * Parses one Buienradar daily forecast entry.
+	 * @param {object} day Buienradar day data.
+	 * @returns {object} The normalized daily weather object.
+	 */
 	#parseDay (day) {
 		const weather = {};
 
@@ -214,6 +262,11 @@ class BuienradarProvider extends WeatherProvider {
 		return weather;
 	}
 
+	/**
+	 * Parses one Buienradar hourly forecast entry.
+	 * @param {object} hour Buienradar hour data.
+	 * @returns {object} The normalized hourly weather object.
+	 */
 	#parseHour (hour) {
 		const weather = {};
 
@@ -242,6 +295,12 @@ class BuienradarProvider extends WeatherProvider {
 		return weather;
 	}
 
+	/**
+	 * Applies precipitation amount and probability to a weather object.
+	 * @param {object} weather The weather object to update.
+	 * @param {object} source Source data containing precipitation values.
+	 * @returns {void}
+	 */
 	#applyPrecipitation (weather, source) {
 		const precipitationAmount = this.#parseNumber(source.precipitationmm);
 		if (precipitationAmount !== null) {
@@ -255,6 +314,11 @@ class BuienradarProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Finds the hourly entry closest to the current time.
+	 * @param {object[]} hours Buienradar hourly entries.
+	 * @returns {object} The closest hourly entry, or an empty object.
+	 */
 	#getClosestHour (hours) {
 		if (hours.length === 0) {
 			return {};
@@ -278,6 +342,10 @@ class BuienradarProvider extends WeatherProvider {
 		return closest;
 	}
 
+	/**
+	 * Builds the Buienradar API URL.
+	 * @returns {string} The API URL.
+	 */
 	#getUrl () {
 		const now = new Date();
 		const year = now.getUTCFullYear();
@@ -291,6 +359,11 @@ class BuienradarProvider extends WeatherProvider {
 		return `${this.config.apiBase}/${this.config.locationId}?${params}`;
 	}
 
+	/**
+	 * Parses a Buienradar date value.
+	 * @param {string|number|Date} value The source date value.
+	 * @returns {Date|null} The parsed date, or null when invalid.
+	 */
 	#parseDate (value) {
 		if (!value) return null;
 
@@ -299,11 +372,21 @@ class BuienradarProvider extends WeatherProvider {
 		return Number.isNaN(date.getTime()) ? null : date;
 	}
 
+	/**
+	 * Parses a finite number from an API value.
+	 * @param {unknown} value The source value.
+	 * @returns {number|null} The parsed number, or null when invalid.
+	 */
 	#parseNumber (value) {
 		const number = parseFloat(value);
 		return Number.isFinite(number) ? number : null;
 	}
 
+	/**
+	 * Converts a Buienradar icon code into a MagicMirror weather type.
+	 * @param {string|number} icon The Buienradar icon code.
+	 * @returns {string|null} The normalized MagicMirror weather type.
+	 */
 	#convertWeatherType (icon) {
 		if (!icon) return null;
 		return WEATHER_ICON_MAP[`${icon}`.toLowerCase()] ?? null;
