@@ -152,6 +152,50 @@ describe("Compliments module", () => {
 		});
 	});
 
+	describe("start with an unavailable remoteFile", () => {
+		beforeEach(() => {
+			vi.useFakeTimers();
+			global.moment = moment;
+			complimentsModule.config.remoteFile = "http://example.com/compliments.json";
+			complimentsModule.updateDom = vi.fn();
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it.each([
+			["the request fails", () => Promise.reject(new Error("offline"))],
+			["the server returns an error", () => Promise.resolve({ ok: false, status: 503, statusText: "Service Unavailable" })],
+			["the file is not valid JSON", () => Promise.resolve({ ok: true, text: () => Promise.resolve("<html></html>") })]
+		])("should keep the configured compliments and keep updating when %s", async (reason, fetchMock) => {
+			global.fetch = vi.fn(fetchMock);
+
+			await complimentsModule.start();
+
+			expect(complimentsModule.config.compliments).toEqual(complimentsModule.defaults.compliments);
+			expect(complimentsModule.getRandomCompliment()).not.toBe("");
+
+			complimentsModule.updateDom.mockClear();
+			vi.advanceTimersByTime(complimentsModule.config.updateInterval + 60 * 1000);
+			expect(complimentsModule.updateDom).toHaveBeenCalled();
+		});
+
+		it("should use the remote compliments once a later refresh succeeds", async () => {
+			complimentsModule.config.remoteFileRefreshInterval = complimentsModule.refreshMinimumDelay;
+			global.window = {};
+			global.fetch = vi.fn()
+				.mockRejectedValueOnce(new Error("offline"))
+				.mockResolvedValue({ ok: true, text: () => Promise.resolve("{\"anytime\":[\"Remote compliment\"]}") });
+
+			await complimentsModule.start();
+			await vi.advanceTimersByTimeAsync(complimentsModule.refreshMinimumDelay);
+
+			expect(complimentsModule.compliments_new).toEqual({ anytime: ["Remote compliment"] });
+			delete global.window;
+		});
+	});
+
 	describe("complimentArray", () => {
 		beforeEach(() => {
 			global.moment = moment;
