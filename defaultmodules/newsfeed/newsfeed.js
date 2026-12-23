@@ -303,7 +303,8 @@ Module.register("newsfeed", {
 		// get updated news items and broadcast them
 		const updatedItems = [];
 		newsItems.forEach((value) => {
-			if (this.newsItems.findIndex((value1) => value1 === value) === -1) {
+			// Compare by hash: every socket message contains new objects, even for unchanged items
+			if (!this.newsItems.some((item) => item.hash === value.hash)) {
 				// Add item to updated items list
 				updatedItems.push(value);
 			}
