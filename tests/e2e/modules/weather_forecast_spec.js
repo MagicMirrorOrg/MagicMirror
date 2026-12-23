@@ -165,7 +165,7 @@ describe("Weather module: Weather Forecast", () => {
 		});
 
 		describe("Temperature units", () => {
-			const temperatures = ["75_9°", "69_8°", "73_2°", "74_1°", "69_1°"];
+			const temperatures = ["76_0°", "69_8°", "73_3°", "74_1°", "69_2°"];
 			for (const [index, temp] of temperatures.entries()) {
 				it(`should render custom decimalSymbol = '_' for temp ${temp}`, async () => {
 					const tempCell = page.locator(`.weather .weather-forecast-row:nth-child(${index + 1}) .max-temp`);

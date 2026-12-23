@@ -18,8 +18,8 @@
         <div class="bright weather-icon" role="cell">
           <span class="wi weathericon wi-{{ f.weatherType }}"></span>
         </div>
-        <div class="align-right min-temp" role="cell">{{ f.minTemperature | roundValue | unit("temperature") | decimalSymbol }}</div>
-        <div class="align-right bright max-temp" role="cell">{{ f.maxTemperature | roundValue | unit("temperature") | decimalSymbol }}</div>
+        <div class="align-right min-temp" role="cell">{{ f.minTemperature | unit("temperature") | decimalSymbol }}</div>
+        <div class="align-right bright max-temp" role="cell">{{ f.maxTemperature | unit("temperature") | decimalSymbol }}</div>
         {% if config.showUVIndex %}
           <div class="align-right dimmed uv-index" role="cell">
             {{ f.uvIndex }}

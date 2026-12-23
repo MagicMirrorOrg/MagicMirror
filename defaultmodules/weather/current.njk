@@ -44,12 +44,12 @@
     </div>
   {% endif %}
   <div class="flex large type-temp">
-    {% if config.showIndoorTemperature and indoor.temperature or config.showIndoorHumidity and indoor.humidity %}
+    {% if config.showIndoorTemperature and indoor.temperature != none or config.showIndoorHumidity and indoor.humidity %}
       <span class="medium fas fa-home"></span>
       <span style="display: inline-block">
-        {% if config.showIndoorTemperature and indoor.temperature %}
+        {% if config.showIndoorTemperature and indoor.temperature != none %}
           <sup class="small" style="position: relative; display: block; text-align: left;">
-            <span> {{ indoor.temperature | roundValue | unit("temperature") | decimalSymbol }} </span>
+            <span> {{ indoor.temperature | unit("temperature") | decimalSymbol }} </span>
           </sup>
         {% endif %}
         {% if config.showIndoorHumidity and indoor.humidity %}
@@ -62,7 +62,7 @@
     {% if current.weatherType %}
       <span class="light wi weathericon wi-{{ current.weatherType }}"></span>
     {% endif %}
-    <span class="light bright">{{ current.temperature | roundValue | unit("temperature") | decimalSymbol }}</span>
+    <span class="light bright">{{ current.temperature | unit("temperature") | decimalSymbol }}</span>
     {% if config.showHumidity === "temp" %}
       <span class="medium bright">{{ humidity() }}</span>
     {% endif %}
@@ -74,7 +74,7 @@
           {% if config.showHumidity === "feelslike" %}
             {{ humidity() }}
           {% endif %}
-          {{ "FEELS" | translate({DEGREE: current.feelsLike() | roundValue | unit("temperature") | decimalSymbol }) }}
+          {{ "FEELS" | translate({DEGREE: current.feelsLike() | unit("temperature") | decimalSymbol }) }}
         </span>
         <br />
       {% endif %}
