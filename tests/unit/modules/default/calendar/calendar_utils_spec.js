@@ -159,6 +159,12 @@ describe("Calendar utils tests", () => {
 			const transformedTitle = CalendarUtils.titleTransform("Test Birthday", [{ search: "^(.+) \\((\\d{4})\\)$", replace: "$1 ($2)", yearmatchgroup: 2 }]);
 			expect(transformedTitle).toBe("Test Birthday");
 		});
+
+		it("should calculate the age when the search is written as /regexp/ without the g flag", () => {
+			const age = new Date().getFullYear() - 2000;
+			expect(CalendarUtils.titleTransform("Luciella '2000", [{ search: "/^([^']*) '(\\d{4})$/", replace: "$1 ($2.)", yearmatchgroup: 2 }])).toBe(`Luciella (${age}.)`);
+			expect(CalendarUtils.titleTransform("Luciella BIRTHDAY 2000", [{ search: "/^(.+) birthday (\\d{4})$/i", replace: "$1 ($2.)", yearmatchgroup: 2 }])).toBe(`Luciella (${age}.)`);
+		});
 	});
 
 	describe("time text", () => {

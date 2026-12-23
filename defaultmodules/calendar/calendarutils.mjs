@@ -116,9 +116,10 @@ const CalendarUtils = {
 
 					let replacement = transform.replace;
 					if (typeof transform.yearmatchgroup !== "undefined" && transform.yearmatchgroup !== "") {
-						const yearmatch = [...title.matchAll(needle)];
-						if (yearmatch.length > 0 && yearmatch[0].length >= transform.yearmatchgroup + 1 && yearmatch[0][transform.yearmatchgroup] * 1 >= 1900) {
-							const calcage = new Date().getFullYear() - yearmatch[0][transform.yearmatchgroup] * 1;
+						// Only the first match is used. matchAll() would throw for a "/.../" search without the g flag.
+						const yearmatch = new RegExp(needle.source, needle.flags.replace("g", "")).exec(title);
+						if (yearmatch && yearmatch.length >= transform.yearmatchgroup + 1 && yearmatch[transform.yearmatchgroup] * 1 >= 1900) {
+							const calcage = new Date().getFullYear() - yearmatch[transform.yearmatchgroup] * 1;
 							const searchstr = `$${transform.yearmatchgroup}`;
 							replacement = replacement.replace(searchstr, calcage);
 						}
