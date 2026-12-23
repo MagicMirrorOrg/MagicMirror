@@ -153,7 +153,9 @@ Module.register("weather", {
 				}
 			}
 		} else if (notification === "INDOOR_TEMPERATURE") {
-			this.indoorTemperature = this.roundValue(payload);
+			// Keep the exact value, it is rounded after the unit conversion
+			const indoorTemperature = parseFloat(payload);
+			this.indoorTemperature = Number.isNaN(indoorTemperature) ? null : indoorTemperature;
 			this.updateDom(300);
 		} else if (notification === "INDOOR_HUMIDITY") {
 			this.indoorHumidity = this.roundValue(payload);
@@ -332,7 +334,8 @@ Module.register("weather", {
 		if (roundValue === "NaN") {
 			return "";
 		}
-		return roundValue === "-0" ? 0 : roundValue;
+		// Avoid a negative zero like "-0" or "-0.0"
+		return Number(roundValue) === 0 ? roundValue.replace("-", "") : roundValue;
 	},
 
 	addFilters () {
