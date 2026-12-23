@@ -3,7 +3,7 @@
   {% set currentStep = 0 %}
   <div class="{{ config.tableClass }} weather-forecast" style="--weather-columns: {{ columnCount }};" role="table">
     {% if config.ignoreToday %}
-      {% set forecast = forecast.splice(1) %}
+      {% set forecast = forecast.slice(1) %}
     {% endif %}
     {% set forecast = forecast.slice(0, numSteps) %}
     {% for f in forecast %}
