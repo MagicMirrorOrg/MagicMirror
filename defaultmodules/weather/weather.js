@@ -293,7 +293,7 @@ Module.register("weather", {
 		const currentWeather = this.currentWeatherObject;
 
 		if (currentWeather) {
-			this.sendNotification("CURRENTWEATHER_TYPE", { type: currentWeather.weatherType?.replace("-", "_") });
+			this.sendNotification("CURRENTWEATHER_TYPE", { type: currentWeather.weatherType?.replaceAll("-", "_") });
 		}
 
 		const notificationPayload = {
