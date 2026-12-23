@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import { loadEnvFile } from "node:process";
 import { styleText } from "node:util";
 import Module from "node:module";
@@ -28,6 +29,24 @@ class ConfigError extends Error {
 		this.name = "ConfigError";
 	}
 }
+
+/**
+ * Loads an optional environment file next to a config file.
+ * Missing files are ignored; other errors produce a warning.
+ * @param {string} configFile - Path to the config file.
+ * @returns {void}
+ */
+const loadOptionalEnvFile = (configFile) => {
+	const { dir, name } = path.parse(configFile);
+	const envFile = path.join(dir, `${name}.env`);
+	try {
+		loadEnvFile(envFile);
+	} catch (error) {
+		if (error.code !== "ENOENT") {
+			Log.warn(`Could not load optional environment file ${envFile}: ${error.message}`);
+		}
+	}
+};
 
 /**
  * Executes CommonJS source code from a string and returns its exports.
@@ -126,16 +145,7 @@ const loadConfig = () => {
 		// no action
 	}
 
-	// check if config.env exists
-	const configEnvFile = `${configFilename.substr(0, configFilename.lastIndexOf("."))}.env`;
-	try {
-		if (fs.existsSync(configEnvFile)) {
-			// load content into process.env
-			loadEnvFile(configEnvFile);
-		}
-	} catch (error) {
-		Log.log(`${configEnvFile} does not exist. ${error.message}`);
-	}
+	loadOptionalEnvFile(configFilename);
 
 	// Load config.js and catch errors if not accessible
 	let configContent;

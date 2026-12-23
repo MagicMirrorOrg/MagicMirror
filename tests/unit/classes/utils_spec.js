@@ -1,10 +1,11 @@
 import fs from "node:fs";
+import path from "node:path";
 import { ConfigError, loadConfig } from "../../../js/utils.mjs";
 import Log from "../../../js/logger.mjs";
 
-const loadConfigWithModules = (modules) => {
+const loadConfigWithModules = (modules, configFilename = `${process.cwd()}/tests/configs/modules-test.js`) => {
 	const previousConfigurationFile = global.configuration_file;
-	global.configuration_file = `${process.cwd()}/tests/configs/modules-test.js`;
+	global.configuration_file = configFilename;
 	vi.spyOn(fs, "readFileSync").mockImplementationOnce(() => `module.exports = { modules: ${JSON.stringify(modules)} };`);
 
 	try {
@@ -97,6 +98,19 @@ describe("utils", () => {
 		expect(process.exit).not.toHaveBeenCalled();
 		expect(Log.warn).toHaveBeenCalled();
 		expect(Log.warn.mock.calls[0][0]).toContain("uses unknown position");
+	});
+
+	it("continues and warns when the optional env file cannot be loaded", () => {
+		const tempDir = fs.mkdtempSync(path.join(process.cwd(), "tests/configs/utils-"));
+		const configFilename = path.join(tempDir, "custom.config.js");
+		fs.mkdirSync(path.join(tempDir, "custom.config.env"));
+
+		try {
+			expect(() => loadConfigWithModules([], configFilename)).not.toThrow();
+			expect(Log.warn).toHaveBeenCalledWith(expect.stringContaining("Could not load optional environment file"));
+		} finally {
+			fs.rmSync(tempDir, { recursive: true, force: true });
+		}
 	});
 
 	it("reports config lint errors before evaluating the config", () => {
