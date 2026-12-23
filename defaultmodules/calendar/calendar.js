@@ -420,7 +420,8 @@ Module.register("calendar", {
 						if (typeof this.config.customEvents[ev].color !== "undefined" && this.config.customEvents[ev].color !== "") {
 							// Respect parameter ColoredSymbolOnly also for custom events
 							if (this.config.coloredText) {
-								eventWrapper.style.cssText = `color:${this.config.customEvents[ev].color}`;
+								// Set only the color, cssText would remove the background and border color
+								eventWrapper.style.color = this.config.customEvents[ev].color;
 								titleWrapper.style.cssText = `color:${this.config.customEvents[ev].color}`;
 							}
 							if (this.config.displaySymbol && this.config.coloredSymbol) {
