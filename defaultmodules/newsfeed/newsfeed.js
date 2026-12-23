@@ -301,10 +301,11 @@ Module.register("newsfeed", {
 		});
 
 		// get updated news items and broadcast them
+		// Compare by hash: every socket message contains new objects, even for unchanged items
+		const previousHashes = new Set(this.newsItems.map((item) => item.hash));
 		const updatedItems = [];
 		newsItems.forEach((value) => {
-			// Compare by hash: every socket message contains new objects, even for unchanged items
-			if (!this.newsItems.some((item) => item.hash === value.hash)) {
+			if (!previousHashes.has(value.hash)) {
 				// Add item to updated items list
 				updatedItems.push(value);
 			}
