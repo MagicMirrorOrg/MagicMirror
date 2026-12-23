@@ -248,10 +248,6 @@ Module.register("newsfeed", {
 			return dateB - dateA;
 		});
 
-		if (this.config.maxNewsItems > 0) {
-			newsItems = newsItems.slice(0, this.config.maxNewsItems);
-		}
-
 		if (this.config.prohibitedWords.length > 0) {
 			newsItems = newsItems.filter((item) => {
 				for (const word of this.config.prohibitedWords) {
@@ -262,6 +258,12 @@ Module.register("newsfeed", {
 				return true;
 			}, this);
 		}
+
+		// Limit after filtering, so prohibited items do not use up the limit
+		if (this.config.maxNewsItems > 0) {
+			newsItems = newsItems.slice(0, this.config.maxNewsItems);
+		}
+
 		newsItems.forEach((item) => {
 			//Remove selected tags from the beginning of rss feed items (title or description)
 			if (this.config.removeStartTags === "title" || this.config.removeStartTags === "both") {
