@@ -39,18 +39,18 @@ Module.register("compliments", {
 		this.lastComplimentIndex = -1;
 
 		if (this.config.remoteFile !== null) {
-			const response = await this.loadComplimentFile();
-			this.config.compliments = JSON.parse(response);
-			this.updateDom();
+			const remoteCompliments = await this.loadRemoteCompliments();
+			// Keep the configured compliments if the file is unavailable, e.g. when the network is not up yet
+			if (remoteCompliments) {
+				this.config.compliments = remoteCompliments;
+				this.updateDom();
+			}
 			if (this.config.remoteFileRefreshInterval !== 0) {
 				if ((this.config.remoteFileRefreshInterval >= this.refreshMinimumDelay) || window.mmTestMode === "true") {
 					const refreshRemoteCompliments = async () => {
-						const response = await this.loadComplimentFile();
-						if (response) {
-							this.compliments_new = JSON.parse(response);
-						}
-						else {
-							Log.error(`[compliments] ${this.name} remoteFile refresh failed`);
+						const remoteCompliments = await this.loadRemoteCompliments();
+						if (remoteCompliments) {
+							this.compliments_new = remoteCompliments;
 						}
 					};
 					setInterval(refreshRemoteCompliments, this.config.remoteFileRefreshInterval);
@@ -234,6 +234,24 @@ Module.register("compliments", {
 			Log.info("[compliments] fetch failed:", error.message);
 			return null;
 		}
+	},
+
+	/**
+	 * Load and parse the remote compliments file.
+	 * @returns {Promise<object|null>} The compliments, or null if the file is unavailable or not valid JSON
+	 */
+	async loadRemoteCompliments () {
+		const response = await this.loadComplimentFile();
+		try {
+			const compliments = JSON.parse(response);
+			if (compliments) {
+				return compliments;
+			}
+		} catch (error) {
+			Log.error(`[compliments] Invalid JSON in remoteFile: ${error.message}`);
+		}
+		Log.error("[compliments] Could not load remoteFile, keeping the current compliments");
+		return null;
 	},
 
 	/**
