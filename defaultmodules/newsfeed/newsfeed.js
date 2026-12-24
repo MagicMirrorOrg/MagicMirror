@@ -81,6 +81,8 @@ Module.register("newsfeed", {
 	socketNotificationReceived (notification, payload) {
 		if (notification === "NEWS_ITEMS") {
 			this.generateFeed(payload);
+			// The message can also be about feeds of other newsfeed modules, so keep the error until there is news
+			if (this.newsItems.length > 0) this.error = null;
 
 			if (!this.loaded) {
 				if (this.config.hideLoading) {
@@ -90,8 +92,10 @@ Module.register("newsfeed", {
 			}
 
 			this.loaded = true;
-			this.error = null;
 		} else if (notification === "NEWSFEED_ERROR") {
+			// A failing feed must not hide the news of the other feeds
+			if (this.newsItems.length > 0) return;
+
 			this.error = this.translate(payload.error_type);
 			this.scheduleUpdateInterval();
 		} else if (notification === "ARTICLE_URL_STATUS") {
