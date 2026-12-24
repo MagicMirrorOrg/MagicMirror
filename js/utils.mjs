@@ -165,12 +165,13 @@ const loadConfig = () => {
 		let configContentFull = configContent;
 		let configContentRedacted = configContent;
 		Object.keys(process.env).forEach((env) => {
-			configContentFull = configContentFull.replaceAll(`\${${env}}`, process.env[env]);
+			// Use a function, because a replacement string would interpret special patterns like "$$" in the value
+			configContentFull = configContentFull.replaceAll(`\${${env}}`, () => process.env[env]);
 			if (env.startsWith("SECRET_")) {
 				configContentRedacted = configContentRedacted.replaceAll(`"\${${env}}"`, `"**${env}**"`);
 				configContentRedacted = configContentRedacted.replaceAll(`\${${env}}`, `**${env}**`);
 			} else {
-				configContentRedacted = configContentRedacted.replaceAll(`\${${env}}`, process.env[env]);
+				configContentRedacted = configContentRedacted.replaceAll(`\${${env}}`, () => process.env[env]);
 			}
 		});
 		checkConfigSyntax(configFilename, configContentFull);
