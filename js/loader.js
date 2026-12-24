@@ -284,27 +284,21 @@ export const loadModules = async () => {
  * @returns {Promise} resolved when the file is loaded
  */
 export const loadFileForModule = (fileName, module) => {
-	if (loadedFiles.indexOf(fileName.toLowerCase()) !== -1) {
-		Log.log(`File already loaded: ${fileName}`);
+	let filePath;
+	if (fileName.includes("/")) {
+		// This is an absolute or relative path.
+		filePath = fileName;
+	} else {
+		// Use the location defined in js/vendor.mjs, otherwise the module path.
+		filePath = globalThis.vendor[fileName] ?? module.file(fileName);
+	}
+
+	// Compare the paths, because different modules can have files with the same name.
+	if (loadedFiles.includes(filePath.toLowerCase())) {
+		Log.log(`File already loaded: ${filePath}`);
 		return Promise.resolve();
 	}
 
-	if (fileName.indexOf("http://") === 0 || fileName.indexOf("https://") === 0 || fileName.indexOf("/") !== -1) {
-		// This is an absolute or relative path.
-		// Load it and then return.
-		loadedFiles.push(fileName.toLowerCase());
-		return loadFile(fileName);
-	}
-
-	if (globalThis.vendor[fileName] !== undefined) {
-		// This file is defined in js/vendor.mjs.
-		// Load it from its location.
-		loadedFiles.push(fileName.toLowerCase());
-		return loadFile(`${globalThis.vendor[fileName]}`);
-	}
-
-	// File not loaded yet.
-	// Load it based on the module path.
-	loadedFiles.push(fileName.toLowerCase());
-	return loadFile(module.file(fileName));
+	loadedFiles.push(filePath.toLowerCase());
+	return loadFile(filePath);
 };
