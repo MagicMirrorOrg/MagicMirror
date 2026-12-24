@@ -13,7 +13,7 @@ import { getEnvVarsAsObj } from "#server_functions";
 global.root_path = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 // common timeout value, provide environment override in case
-const fetch_timeout = process.env.mmFetchTimeout !== undefined ? process.env.mmFetchTimeout : 30000;
+const fetch_timeout = process.env.mmFetchTimeout !== undefined ? Number(process.env.mmFetchTimeout) : 30000;
 
 // Get version number.
 global.version = packageJson.version;
