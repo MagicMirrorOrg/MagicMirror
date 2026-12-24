@@ -100,9 +100,11 @@ export const Translator = {
 	 * @param {string} lang The language identifier of the core language.
 	 */
 	async loadCoreTranslations (lang) {
-		if (lang in globalThis.translations) {
-			Log.log(`[translator] Loading core translation file: ${globalThis.translations[lang]}`);
-			this.coreTranslations = await loadJSON(globalThis.translations[lang]);
+		// The keys in translations.js are lowercase, but "pt-BR" is a common notation, too
+		const language = String(lang).toLowerCase();
+		if (language in globalThis.translations) {
+			Log.log(`[translator] Loading core translation file: ${globalThis.translations[language]}`);
+			this.coreTranslations = await loadJSON(globalThis.translations[language]);
 		} else {
 			Log.log("[translator] Configured language not found in core translations.");
 		}

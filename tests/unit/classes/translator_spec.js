@@ -215,6 +215,16 @@ describe("Translator", () => {
 		});
 	});
 
+	describe("loadCoreTranslations with an uppercase region", () => {
+		it("should find the language", async () => {
+			const Translator = await getFreshTranslator();
+			global.translations = { "pt-br": "http://localhost:3001/translations/translation_test.json" };
+			await Translator.loadCoreTranslations("pt-BR");
+
+			expect(Translator.coreTranslations).toEqual(translationTestData);
+		});
+	});
+
 	describe("loadCoreTranslationsFallback", () => {
 		it("should load core translations fallback", async () => {
 			const Translator = await getFreshTranslator();
