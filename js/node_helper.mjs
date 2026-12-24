@@ -3,6 +3,15 @@ import Log from "logger";
 import { replaceSecretPlaceholder } from "#server_functions";
 
 /**
+ * Check if a config entry belongs to a module. The configured name may include
+ * a subpath like `folder/MMM-Test`, the module name is only the last part.
+ * @param {object} moduleConfig - Entry of the modules array in the config.
+ * @param {string} moduleName - Name of the module.
+ * @returns {boolean} True if the entry belongs to the module.
+ */
+const isConfigOfModule = (moduleConfig, moduleName) => moduleConfig.module?.split("/").at(-1) === moduleName;
+
+/**
  * Determine which secrets a module is allowed to restore. A module may only
  * restore the `**SECRET_***` placeholders that appear in its own config — the
  * exact inverse of how the config is redacted before it is sent to the browser.
@@ -11,7 +20,7 @@ import { replaceSecretPlaceholder } from "#server_functions";
  */
 const getAllowedSecrets = (moduleName) => {
 	const modules = global.configRedacted?.modules || [];
-	const moduleConfigs = modules.filter((m) => m.module === moduleName);
+	const moduleConfigs = modules.filter((m) => isConfigOfModule(m, moduleName));
 	const allowed = new Set();
 	// Stringify the config to easily find all expected **SECRET_*** placeholders
 	for (const [, secretName] of JSON.stringify(moduleConfigs).matchAll(/\*\*(SECRET_[^*]+)\*\*/g)) {
@@ -86,7 +95,7 @@ class NodeHelper {
 	 */
 	getServerModuleConfig () {
 		const configuredModules = global.config?.modules ?? [];
-		const currentModule = configuredModules.find((configuredModule) => configuredModule.module === this.name);
+		const currentModule = configuredModules.find((configuredModule) => isConfigOfModule(configuredModule, this.name));
 		const serverModuleConfig = currentModule?.config ?? {};
 
 		return serverModuleConfig;
