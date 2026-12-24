@@ -81,6 +81,30 @@ describe("utils", () => {
 		}
 	});
 
+	it("keeps dollar signs in the values of environment variables", () => {
+		const previousConfigurationFile = global.configuration_file;
+		global.configuration_file = `${process.cwd()}/tests/configs/dollar-test.js`;
+		vi.stubEnv("SECRET_DOLLAR_TEST", "pa$$word$&");
+		vi.stubEnv("PLAIN_DOLLAR_TEST", "a$$b");
+		vi.spyOn(fs, "readFileSync").mockImplementationOnce(() => "module.exports = { modules: [], secret: \"${SECRET_DOLLAR_TEST}\", plain: \"${PLAIN_DOLLAR_TEST}\" };");
+
+		try {
+			const { fullConf, redactedConf } = loadConfig();
+
+			expect(fullConf.secret).toBe("pa$$word$&");
+			expect(fullConf.plain).toBe("a$$b");
+			expect(redactedConf.secret).toBe("**SECRET_DOLLAR_TEST**");
+			expect(redactedConf.plain).toBe("a$$b");
+		} finally {
+			vi.unstubAllEnvs();
+			if (previousConfigurationFile === undefined) {
+				delete global.configuration_file;
+			} else {
+				global.configuration_file = previousConfigurationFile;
+			}
+		}
+	});
+
 	it("throws when modules is not an array", () => {
 		expectConfigErrorForModules("not-an-array", "modules must be an array");
 		expect(Log.error).not.toHaveBeenCalled();
