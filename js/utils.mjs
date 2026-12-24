@@ -174,12 +174,13 @@ const loadConfig = () => {
 			}
 		});
 		checkConfigSyntax(configFilename, configContentFull);
+		const userConfig = requireFromString(configContentFull);
 		const configObj = {
 			redactedConf: Object.assign({}, defaults, requireFromString(configContentRedacted)),
-			fullConf: Object.assign({}, defaults, requireFromString(configContentFull))
+			fullConf: Object.assign({}, defaults, userConfig)
 		};
 
-		if (Object.keys(configObj.fullConf).length === 0) {
+		if (Object.keys(userConfig ?? {}).length === 0) {
 			Log.error("WARNING! Config file appears empty, maybe missing module.exports last line?");
 		}
 

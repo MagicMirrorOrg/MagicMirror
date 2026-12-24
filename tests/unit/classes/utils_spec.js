@@ -113,6 +113,24 @@ describe("utils", () => {
 		}
 	});
 
+	it("reports a config file without module.exports", () => {
+		const previousConfigurationFile = global.configuration_file;
+		global.configuration_file = `${process.cwd()}/tests/configs/no-exports-test.js`;
+		vi.spyOn(fs, "readFileSync").mockImplementationOnce(() => "let config = { modules: [] };");
+
+		try {
+			loadConfig();
+
+			expect(Log.error).toHaveBeenCalledWith(expect.stringContaining("missing module.exports"));
+		} finally {
+			if (previousConfigurationFile === undefined) {
+				delete global.configuration_file;
+			} else {
+				global.configuration_file = previousConfigurationFile;
+			}
+		}
+	});
+
 	it("reports config lint errors before evaluating the config", () => {
 		const previousConfigurationFile = global.configuration_file;
 		const configFilename = `${process.cwd()}/tests/configs/invalid-test.js`;
