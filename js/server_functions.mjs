@@ -174,7 +174,7 @@ const cors = async (req, res) => {
 				if (response.ok) {
 					for (const header of expectedReceivedHeaders) {
 						const headerValue = response.headers.get(header);
-						if (header) res.set(header, headerValue);
+						if (headerValue) res.set(header, headerValue);
 					}
 					const arrayBuffer = await response.arrayBuffer();
 					res.send(Buffer.from(arrayBuffer));
@@ -182,7 +182,8 @@ const cors = async (req, res) => {
 					throw new Error(`Response status: ${response.status}`);
 				}
 			} finally {
-				await dispatcher.close();
+				// Don't use close(), it waits forever for the unread body of an error response
+				await dispatcher.destroy();
 			}
 		}
 	} catch (error) {
