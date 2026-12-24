@@ -169,6 +169,15 @@ describe("server_functions tests", () => {
 			expect(corsResponse.set.mock.calls).toEqual([["Content-Type", "text/plain"]]);
 		});
 
+		it("Forwards headers with an empty value", async () => {
+			fetchResponseHeadersGet.mockImplementation((header) => (header === "Content-Type" ? "text/plain" : ""));
+			request.url = "/cors?expectedheaders=X-Empty&url=http://www.test.com";
+
+			await cors(request, corsResponse);
+
+			expect(corsResponse.set.mock.calls).toEqual([["Content-Type", "text/plain"], ["X-Empty", ""]]);
+		});
+
 		it("Sends correct data from response", async () => {
 			const responseData = "some data";
 			const encoder = new TextEncoder();

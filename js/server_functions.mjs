@@ -174,7 +174,7 @@ const cors = async (req, res) => {
 				if (response.ok) {
 					for (const header of expectedReceivedHeaders) {
 						const headerValue = response.headers.get(header);
-						if (headerValue) res.set(header, headerValue);
+						if (headerValue !== null) res.set(header, headerValue);
 					}
 					const arrayBuffer = await response.arrayBuffer();
 					res.send(Buffer.from(arrayBuffer));
