@@ -286,13 +286,15 @@ Module.register("newsfeed", {
 
 			//Remove selected tags from the end of rss feed items (title or description)
 			if (this.config.removeEndTags) {
-				for (const endTag of this.config.endTags) {
-					if (item.title.slice(-endTag.length) === endTag) {
-						item.title = item.title.slice(0, -endTag.length);
+				if (this.config.removeEndTags !== "description") {
+					for (const endTag of this.config.endTags) {
+						if (item.title.slice(-endTag.length) === endTag) {
+							item.title = item.title.slice(0, -endTag.length);
+						}
 					}
 				}
 
-				if (this.isShowingDescription) {
+				if (this.config.removeEndTags !== "title" && this.isShowingDescription) {
 					for (const endTag of this.config.endTags) {
 						if (item.description.slice(-endTag.length) === endTag) {
 							item.description = item.description.slice(0, -endTag.length);
