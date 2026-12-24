@@ -100,10 +100,10 @@ Module.register("weather", {
 
 		if (this.config.useKmh) {
 			Log.warn("[weather] Deprecation warning: Your are using the deprecated config values 'useKmh'. Please switch to windUnits!");
-			this.windUnits = "kmh";
+			this.config.windUnits = "kmh";
 		} else if (this.config.useBeaufort) {
 			Log.warn("[weather] Deprecation warning: Your are using the deprecated config values 'useBeaufort'. Please switch to windUnits!");
-			this.windUnits = "beaufort";
+			this.config.windUnits = "beaufort";
 		}
 		if (typeof this.config.showHumidity === "boolean") {
 			Log.warn("[weather] Deprecation warning: Please consider updating showHumidity to the new style (config string).");
