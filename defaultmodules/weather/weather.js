@@ -351,7 +351,8 @@ Module.register("weather", {
 			(value, type, valueUnit) => {
 				let formattedValue;
 				if (type === "temperature") {
-					if (value === null || value === undefined) {
+					// Custom themes may pass "" for a missing value, when they use roundValue first
+					if (value === null || value === undefined || value === "") {
 						formattedValue = "";
 					} else {
 						formattedValue = `${this.roundValue(WeatherUtils.convertTemp(value, this.config.tempUnits))}°`;
