@@ -611,6 +611,8 @@ export const MM = {
 				// the client reloads the mm page
 				try {
 					const res = await fetch(`${location.protocol}//${location.host}${globalThis.config.basePath}startup`);
+					// A reverse proxy may respond with an error page while the server restarts
+					if (!res.ok) throw new Error(`HTTP ${res.status}`);
 					const curr = await res.text();
 					if (startUp === "") startUp = curr;
 					if (startUp !== curr) {
