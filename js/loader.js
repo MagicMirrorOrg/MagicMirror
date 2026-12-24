@@ -260,7 +260,11 @@ export const loadModules = async () => {
 
 	// Load all modules
 	for (const module of moduleData) {
-		await loadModule(module);
+		try {
+			await loadModule(module);
+		} catch (error) {
+			Log.error(`Error when loading module ${module.name}:`, error);
+		}
 	}
 
 	// Load custom.css

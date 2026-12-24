@@ -59,12 +59,15 @@ const createDomObjects = async () => {
 
 	updateWrapperStates();
 
-	try {
-		await Promise.all(domCreationPromises);
-		_sendNotification("DOM_OBJECTS_CREATED");
-	} catch (error) {
-		Log.error(error);
-	}
+	// A module that fails to render must not affect the other modules
+	const results = await Promise.allSettled(domCreationPromises);
+	results.forEach((result) => {
+		if (result.status === "rejected") {
+			Log.error(result.reason);
+		}
+	});
+
+	_sendNotification("DOM_OBJECTS_CREATED");
 };
 
 /**
@@ -110,7 +113,11 @@ const _sendNotification = (notification, payload, sender, sendTo) => {
 	for (const m in modules) {
 		const module = modules[m];
 		if (module !== sender && (!sendTo || module === sendTo)) {
-			module.notificationReceived(notification, payload, sender);
+			try {
+				module.notificationReceived(notification, payload, sender);
+			} catch (error) {
+				Log.error(`Error in module ${module.name} when receiving notification ${notification}:`, error);
+			}
 		}
 	}
 };
