@@ -9,6 +9,7 @@ const FIFTEEN_MINUTES = 15 * 60 * 1000;
 const THIRTY_MINUTES = 30 * 60 * 1000;
 const MAX_SERVER_BACKOFF = 3;
 const DEFAULT_TIMEOUT = 30000; // 30 seconds
+const MAX_TIMER_DELAY = 2 ** 31 - 1; // About 24.8 days, Node.js runs timers with a longer delay after 1 ms
 
 /**
  * Maps errorType to MagicMirror translation keys.
@@ -133,7 +134,7 @@ class HTTPFetcher extends EventEmitter {
 			return;
 		}
 
-		this.reloadTimer = setTimeout(() => this.fetch(), nextDelay);
+		this.reloadTimer = setTimeout(() => this.fetch(), Math.min(nextDelay, MAX_TIMER_DELAY));
 	}
 
 	/**

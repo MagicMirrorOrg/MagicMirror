@@ -460,6 +460,23 @@ describe("Timer management", () => {
 		expect(fetcher.reloadTimer).toBeNull();
 	});
 
+	it("should not exceed the maximum timer delay", () => {
+		vi.stubEnv("mmTestMode", "false");
+		const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout").mockReturnValue(1);
+		const thirtyDays = 30 * 24 * 60 * 60 * 1000;
+
+		try {
+			fetcher = new HTTPFetcher({ url: TEST_URL, reloadInterval: 60000 });
+			fetcher.scheduleNextFetch(thirtyDays);
+
+			// Node.js runs timers with a longer delay after 1 ms
+			expect(setTimeoutSpy).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 2 ** 31 - 1);
+		} finally {
+			setTimeoutSpy.mockRestore();
+			vi.unstubAllEnvs();
+		}
+	});
+
 	it("should clear timer when clearTimer is called", () => {
 		fetcher = new HTTPFetcher({ url: TEST_URL, reloadInterval: 100 });
 
