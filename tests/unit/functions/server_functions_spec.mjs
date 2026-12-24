@@ -160,6 +160,24 @@ describe("server_functions tests", () => {
 			expect(corsResponse.set.mock.calls[0][1]).toBe("xml");
 		});
 
+		it("Does not forward headers missing in the response", async () => {
+			fetchResponseHeadersGet.mockImplementation((header) => (header === "Content-Type" ? "text/plain" : null));
+			request.url = "/cors?expectedheaders=X-Missing&url=http://www.test.com";
+
+			await cors(request, corsResponse);
+
+			expect(corsResponse.set.mock.calls).toEqual([["Content-Type", "text/plain"]]);
+		});
+
+		it("Forwards headers with an empty value", async () => {
+			fetchResponseHeadersGet.mockImplementation((header) => (header === "Content-Type" ? "text/plain" : ""));
+			request.url = "/cors?expectedheaders=X-Empty&url=http://www.test.com";
+
+			await cors(request, corsResponse);
+
+			expect(corsResponse.set.mock.calls).toEqual([["Content-Type", "text/plain"], ["X-Empty", ""]]);
+		});
+
 		it("Sends correct data from response", async () => {
 			const responseData = "some data";
 			const encoder = new TextEncoder();
@@ -420,6 +438,11 @@ describe("server_functions tests", () => {
 					"/redirect-loopback-ip": `http://127.0.0.1:${port}/secret`,
 					"/redirect-outside-whitelist": `http://outside.test:${port}/final`
 				};
+				if (req.url === "/large-error") {
+					res.writeHead(404, { "Content-Type": "text/html" });
+					res.end(Buffer.alloc(1024 * 1024));
+					return;
+				}
 				if (redirects[req.url]) {
 					res.writeHead(302, { Location: redirects[req.url] });
 					res.end();
@@ -439,6 +462,15 @@ describe("server_functions tests", () => {
 			await new Promise((resolve) => {
 				server.close(resolve);
 			});
+		});
+
+		it("Responds when the target sends an error with a large body", async () => {
+			vi.spyOn(dns.promises, "lookup").mockResolvedValue({ address: "93.184.216.34", family: 4 });
+
+			await cors({ url: `/cors?url=http://first.test:${port}/large-error` }, response);
+
+			expect(response.status).toHaveBeenCalledWith(500);
+			expect(response.json).toHaveBeenCalledWith({ error: "Response status: 404" });
 		});
 
 		it("Follows redirects when all hops resolve to public unicast addresses and are whitelisted", async () => {
