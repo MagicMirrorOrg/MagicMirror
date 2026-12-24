@@ -8,7 +8,7 @@ import { Server as SocketServer } from "socket.io";
 import Log from "./logger.mjs";
 import { ipAccessControl, socketIpAccessControl } from "./ip_access_control.mjs";
 import vendor from "./vendor.mjs";
-import { getHtml, getVersion, getEnvVars, getServerPort, getConfigFilePath, cors } from "#server_functions";
+import { getHtml, getVersion, getEnvVars, getEnvVarsAsObj, getServerPort, getConfigFilePath, cors } from "#server_functions";
 
 const isPrivateConfigFile = (requestPath, privateFiles) => {
 	try {
@@ -151,6 +151,9 @@ class Server {
 				const dirArr = value.split("/");
 				if (dirArr[0] === "node_modules") directories.push(`/${dirArr[0]}/${dirArr[1]}`);
 			}
+			// The modules directory is configurable. Never serve the root path itself.
+			const modulesDir = path.posix.join("/", getEnvVarsAsObj().modulesDir).replace(/\/$/, "");
+			if (modulesDir) directories.push(modulesDir);
 			const uniqDirs = [...new Set(directories)];
 
 			for (const directory of uniqDirs) {
