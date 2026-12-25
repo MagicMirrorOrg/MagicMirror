@@ -16,6 +16,9 @@ const keepTagFormatter = (elem, walk, builder, formatOptions) => {
 	builder.addLiteral(`</${tagName}>`);
 };
 
+// html-to-text converts headings to capital letters by default.
+const headingSelectors = ["h1", "h2", "h3", "h4", "h5", "h6"].map((selector) => ({ selector, options: { uppercase: false } }));
+
 /**
  * Sanitizes a feed string, keeping only the given allowlist of basic
  * formatting tags and neutralizing everything else.
@@ -40,6 +43,7 @@ const sanitizeBasicHtml = (html, allowedTags = []) => {
 			{ selector: "a", options: { ignoreHref: true, noAnchorUrl: true } },
 			{ selector: "br", format: "inlineSurround", options: { prefix: " " } },
 			{ selector: "img", format: "skip" },
+			...headingSelectors,
 			...keepTagSelectors
 		]
 	});
@@ -136,7 +140,8 @@ const normalizeFeedItem = (item, { allowedBasicHtmlTags = [], logFeedWarnings = 
 			selectors: [
 				{ selector: "a", options: { ignoreHref: true, noAnchorUrl: true } },
 				{ selector: "br", format: "inlineSurround", options: { prefix: " " } },
-				{ selector: "img", format: "skip" }
+				{ selector: "img", format: "skip" },
+				...headingSelectors
 			]
 		};
 		description = htmlToText(description, textOptions);
