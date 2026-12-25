@@ -52,6 +52,10 @@ describe("feeditem.sanitizeBasicHtml", () => {
 		expect(result.toLowerCase()).toContain("title");
 	});
 
+	it("keeps the case of headings", () => {
+		expect(sanitize("<p>Intro</p><h2>What is suspend to RAM?</h2><p>Text</p>", ["em"])).toContain("What is suspend to RAM?");
+	});
+
 	it("escapes bare HTML special characters in plain text", () => {
 		expect(sanitize("Fish &amp; Chips for &lt; 5")).toBe("Fish &amp; Chips for &lt; 5");
 	});
@@ -102,5 +106,11 @@ describe("feeditem.normalizeFeedItem", () => {
 		["an unknown zone", { "rss:pubdate": { "#": "Wed, 09 Dec 2026 15:11:16 BST" } }, null]
 	])("uses %s", (_name, dateFields, expected) => {
 		expect(normalizeFeedItem(feedItem(dateFields))?.pubdate ?? null).toBe(expected);
+	});
+
+	it.each(["h1", "h2", "h3", "h4", "h5", "h6"])("keeps the case of a %s heading in the description", (tag) => {
+		const description = `<p>Intro</p><${tag}>What is suspend to RAM?</${tag}><p>Text</p>`;
+		const item = normalizeFeedItem(feedItem({ pubdate: parsed, description }));
+		expect(item.description).toContain("What is suspend to RAM?");
 	});
 });
