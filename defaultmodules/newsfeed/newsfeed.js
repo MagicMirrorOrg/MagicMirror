@@ -72,7 +72,7 @@ Module.register("newsfeed", {
 		this.articleFrameCheckPending = false;
 		this.articleUnavailable = false;
 
-		this.registerFeeds();
+		this.sendSocketNotification("GET_FEEDS");
 
 		this.isShowingDescription = this.config.showDescription;
 	},
@@ -80,6 +80,7 @@ Module.register("newsfeed", {
 	// Override socket notification handler.
 	socketNotificationReceived (notification, payload) {
 		if (notification === "NEWS_ITEMS") {
+			const hadItems = this.newsItems.length > 0;
 			this.generateFeed(payload);
 			// The message can also be about feeds of other newsfeed modules, so keep the error until there is news
 			if (this.newsItems.length > 0) this.error = null;
@@ -89,6 +90,8 @@ Module.register("newsfeed", {
 					this.show();
 				}
 				this.scheduleUpdateInterval();
+			} else if (!hadItems && this.newsItems.length > 0) {
+				this.updateDom(this.config.animationSpeed);
 			}
 
 			this.loaded = true;
@@ -204,16 +207,10 @@ Module.register("newsfeed", {
 		}
 	},
 
-	/**
-	 * Registers the feeds to be used by the backend.
-	 */
-	registerFeeds () {
-		for (const feed of this.config.feeds) {
-			this.sendSocketNotification("ADD_FEED", {
-				feed: feed,
-				config: this.config
-			});
-		}
+	getFeedById (feedId) {
+		const [moduleIndex, feedIndex] = feedId.split(":").map(Number);
+		if (moduleIndex !== this.data.index || !Number.isInteger(feedIndex) || feedIndex < 0) return;
+		return this.config.feeds[feedIndex];
 	},
 
 	/**
@@ -224,7 +221,7 @@ Module.register("newsfeed", {
 	 */
 	getFeedProperty (feed, property) {
 		let res = this.config[property];
-		const f = this.config.feeds.find((feedItem) => feedItem.url === feed);
+		const f = this.getFeedById(feed);
 		if (f && f[property]) res = f[property];
 		return res;
 	},
@@ -327,30 +324,20 @@ Module.register("newsfeed", {
 
 	/**
 	 * Check if this module is configured to show this feed.
-	 * @param {string} feedUrl Url of the feed to check.
+	 * @param {string} feedId Identifier of the feed to check.
 	 * @returns {boolean} True if it is subscribed, false otherwise
 	 */
-	subscribedToFeed (feedUrl) {
-		for (const feed of this.config.feeds) {
-			if (feed.url === feedUrl) {
-				return true;
-			}
-		}
-		return false;
+	subscribedToFeed (feedId) {
+		return Boolean(this.getFeedById(feedId));
 	},
 
 	/**
 	 * Returns title for the specific feed url.
-	 * @param {string} feedUrl Url of the feed
+	 * @param {string} feedId Identifier of the feed
 	 * @returns {string} The title of the feed
 	 */
-	titleForFeed (feedUrl) {
-		for (const feed of this.config.feeds) {
-			if (feed.url === feedUrl) {
-				return feed.title || "";
-			}
-		}
-		return "";
+	titleForFeed (feedId) {
+		return this.getFeedById(feedId)?.title || "";
 	},
 
 	/**
@@ -493,7 +480,7 @@ Module.register("newsfeed", {
 		this.articleFrameCheckPending = true;
 		this.articleUnavailable = false;
 		const rawUrl = typeof item.url === "string" ? item.url : item.url.href;
-		this.sendSocketNotification("CHECK_ARTICLE_URL", { url: rawUrl });
+		this.sendSocketNotification("CHECK_ARTICLE_URL", rawUrl);
 		clearInterval(this.timer);
 		this.timer = null;
 		Log.debug("[newsfeed] showing full article");
