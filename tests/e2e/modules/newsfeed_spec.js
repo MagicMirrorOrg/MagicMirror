@@ -295,6 +295,38 @@ describe("Newsfeed module", () => {
 	runTests();
 });
 
+describe("Newsfeed secret URLs", () => {
+	afterAll(async () => {
+		await helpers.stopApplication();
+		vi.unstubAllEnvs();
+	});
+
+	it("shows multiple feeds while broadcasting only feed IDs", async () => {
+		vi.stubEnv("SECRET_NEWSFEED_URL", "http://localhost:8080/tests/mocks/newsfeed_test.xml?key=private-url");
+		vi.stubEnv("SECRET_NEWSFEED_TOKEN", "private-token");
+		await helpers.startApplication("tests/configs/modules/newsfeed/secret_ids.js");
+		await helpers.getDocument();
+		const page = helpers.getPage();
+		await page.waitForFunction(() => MM.getModules().filter((item) => item.name === "newsfeed").length === 2);
+		await expect(page.locator("#module_1_newsfeed .newsfeed-source")).toContainText("First feed");
+		await expect(page.locator("#module_2_newsfeed .newsfeed-source")).toContainText("Second feed");
+		const feeds = await page.evaluate(() => new Promise((resolve, reject) => {
+			const module = MM.getModules().find((item) => item.identifier === "module_1_newsfeed");
+			const socket = module.socket().socket;
+			const timer = setTimeout(() => reject(new Error("NEWS_ITEMS timeout")), 3000);
+			socket.once("NEWS_ITEMS", (payload) => {
+				clearTimeout(timer);
+				resolve(payload);
+			});
+			module.sendSocketNotification("GET_FEEDS");
+		}));
+
+		expect(Object.keys(feeds)).toEqual(expect.arrayContaining(["1:0", "2:0"]));
+		expect(JSON.stringify(feeds)).not.toContain("private-url");
+		expect(JSON.stringify(feeds)).not.toContain("private-token");
+	});
+});
+
 describe("Newsfeed module located in config directory", () => {
 	beforeAll(() => {
 		fs.cpSync(`${global.root_path}/${global.defaultModulesDir}/newsfeed`, `${global.root_path}/config/newsfeed`, { recursive: true });

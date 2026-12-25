@@ -13,6 +13,7 @@ describe("newsfeed update broadcast", () => {
 		await import("../../../../../defaultmodules/newsfeed/newsfeed.js");
 
 		newsfeed.config = { ...newsfeed.defaults, feeds: [{ title: "Feed", url: feedUrl }] };
+		newsfeed.data = { index: 0 };
 		newsfeed.newsItems = [];
 		newsfeed.sendNotification = vi.fn();
 	});
@@ -23,7 +24,7 @@ describe("newsfeed update broadcast", () => {
 
 	// Every socket message is deserialized, so the module gets new objects on every fetch.
 	const receive = (days) => newsfeed.generateFeed({
-		[feedUrl]: days.map((day) => ({ title: `News ${day}`, description: "", url: `https://example.com/${day}`, pubdate: `2026-01-0${day}T12:00:00.000Z`, hash: `hash-${day}` }))
+		"0:0": days.map((day) => ({ title: `News ${day}`, description: "", url: `https://example.com/${day}`, pubdate: `2026-01-0${day}T12:00:00.000Z`, hash: `hash-${day}` }))
 	});
 
 	it("should not broadcast an update when a fetch returns the same items", () => {

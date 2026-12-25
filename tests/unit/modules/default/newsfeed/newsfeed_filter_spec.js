@@ -13,6 +13,7 @@ describe("newsfeed item limit", () => {
 		await import("../../../../../defaultmodules/newsfeed/newsfeed.js");
 
 		newsfeed.config = { ...newsfeed.defaults, feeds: [{ title: "Feed", url: feedUrl }] };
+		newsfeed.data = { index: 0 };
 		newsfeed.newsItems = [];
 		newsfeed.sendNotification = vi.fn();
 	});
@@ -28,9 +29,10 @@ describe("newsfeed item limit", () => {
 		newsfeed.config.prohibitedWords = ["advert"];
 
 		newsfeed.generateFeed({
-			[feedUrl]: [createItem("Advert A", 5), createItem("Advert B", 4), createItem("News C", 3), createItem("News D", 2), createItem("News E", 1)]
+			"0:0": [createItem("Advert A", 5), createItem("Advert B", 4), createItem("News C", 3), createItem("News D", 2), createItem("News E", 1)]
 		});
 
 		expect(newsfeed.newsItems.map((item) => item.title)).toEqual(["News C", "News D"]);
 	});
+
 });
