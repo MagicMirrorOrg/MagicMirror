@@ -67,13 +67,16 @@ const limitDecimals = (value, decimals) => {
  * @param {Date} date - The date to calculate for
  * @param {number} lat - Latitude
  * @param {number} lon - Longitude
- * @returns {object} Object with sunrise and sunset Date objects
+ * @returns {object} Object with sunrise and sunset Date objects (null when the sun does not rise or set that day),
+ * and alwaysUp / alwaysDown flags for polar day / polar night
  */
 const getSunTimes = (date, lat, lon) => {
 	const sunTimes = getTimes(date, lat, lon);
 	return {
 		sunrise: sunTimes.sunrise,
-		sunset: sunTimes.sunset
+		sunset: sunTimes.sunset,
+		alwaysUp: sunTimes.alwaysUp === true,
+		alwaysDown: sunTimes.alwaysDown === true
 	};
 };
 
@@ -82,9 +85,13 @@ const getSunTimes = (date, lat, lon) => {
  * @param {Date} date - The date/time to check
  * @param {Date} sunrise - Sunrise time
  * @param {Date} sunset - Sunset time
+ * @param {boolean} [alwaysDown] - True when the sun does not rise at all that day (polar night)
  * @returns {boolean} True if during daylight hours
  */
-const isDayTime = (date, sunrise, sunset) => {
+const isDayTime = (date, sunrise, sunset, alwaysDown = false) => {
+	if (alwaysDown) {
+		return false; // Polar night: no sunrise and no sunset, but no daylight either
+	}
 	if (!sunrise || !sunset) {
 		return true; // Default to day if times unavailable
 	}

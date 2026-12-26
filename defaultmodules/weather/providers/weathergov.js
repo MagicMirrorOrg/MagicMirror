@@ -291,12 +291,12 @@ class WeatherGovProvider extends WeatherProvider {
 		}
 
 		// Calculate sunrise/sunset (not provided by weather.gov)
-		const { sunrise, sunset } = getSunTimes(current.date, this.config.lat, this.config.lon);
+		const { sunrise, sunset, alwaysDown } = getSunTimes(current.date, this.config.lat, this.config.lon);
 		current.sunrise = sunrise;
 		current.sunset = sunset;
 
 		// Determine if daytime
-		const isDay = isDayTime(current.date, current.sunrise, current.sunset);
+		const isDay = isDayTime(current.date, current.sunrise, current.sunset, alwaysDown);
 		current.weatherType = this.#convertWeatherType(currentWeatherData.textDescription, isDay);
 
 		return current;

@@ -91,6 +91,22 @@ describe("Weather provider utils tests", () => {
 
 			expect(london.sunrise.getTime()).not.toBe(tokyo.sunrise.getTime());
 		});
+
+		it("should flag polar day and polar night", () => {
+			// Kiruna, Sweden: midnight sun in June, no sunrise in late December
+			const polarDay = providerUtils.getSunTimes(new Date("2026-06-21T22:00:00Z"), 67.8558, 20.2253);
+			const polarNight = providerUtils.getSunTimes(new Date("2026-12-21T10:00:00Z"), 67.8558, 20.2253);
+
+			expect(polarDay).toMatchObject({ sunrise: null, sunset: null, alwaysUp: true, alwaysDown: false });
+			expect(polarNight).toMatchObject({ sunrise: null, sunset: null, alwaysUp: false, alwaysDown: true });
+		});
+
+		it("should not flag ordinary days as polar", () => {
+			const result = providerUtils.getSunTimes(new Date("2026-06-21T12:00:00Z"), 52.52, 13.405);
+
+			expect(result.alwaysUp).toBe(false);
+			expect(result.alwaysDown).toBe(false);
+		});
 	});
 
 	describe("isDayTime", () => {
@@ -121,6 +137,20 @@ describe("Weather provider utils tests", () => {
 		it("should return true if sunrise/sunset are null", () => {
 			const noon = new Date("2026-02-02T12:00:00Z");
 			expect(providerUtils.isDayTime(noon, null, null)).toBe(true);
+		});
+
+		it("should return false during polar night", () => {
+			const date = new Date("2026-12-21T10:00:00Z");
+			const { sunrise, sunset, alwaysDown } = providerUtils.getSunTimes(date, 67.8558, 20.2253);
+
+			expect(providerUtils.isDayTime(date, sunrise, sunset, alwaysDown)).toBe(false);
+		});
+
+		it("should return true during polar day, also at midnight", () => {
+			const date = new Date("2026-06-21T22:00:00Z");
+			const { sunrise, sunset, alwaysDown } = providerUtils.getSunTimes(date, 67.8558, 20.2253);
+
+			expect(providerUtils.isDayTime(date, sunrise, sunset, alwaysDown)).toBe(true);
 		});
 	});
 
