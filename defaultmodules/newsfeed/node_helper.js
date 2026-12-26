@@ -3,13 +3,10 @@ import ipaddr from "ipaddr.js";
 import undici from "undici";
 import NodeHelper from "node_helper";
 import Log from "logger";
+import { getConfiguredModuleEntries } from "../../js/module_config.mjs";
 import NewsfeedFetcher from "./newsfeedfetcher.js";
 
 const DEFAULT_FEED = { url: "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml", encoding: "UTF-8" };
-
-const expandSecretPlaceholders = (value) => (typeof value === "string"
-	? value.replaceAll(/\*\*(SECRET_[^*]+)\*\*/g, (placeholder, name) => process.env[name] || placeholder)
-	: value);
 
 export default NodeHelper.create({
 	// Override start method.
@@ -24,38 +21,14 @@ export default NodeHelper.create({
 	 * @returns {{ feedId: string, feed: object, config: object }[]} Configured feed entries.
 	 */
 	getConfiguredFeeds () {
-		const serverModules = global.config?.modules || [];
-		const browserModules = global.configRedacted?.modules || serverModules;
-		const isActiveModule = (moduleConfig) => moduleConfig.module !== undefined && (moduleConfig.position === undefined || global.config.modulePositions.includes(moduleConfig.position));
-		const activeServerModules = serverModules.filter(isActiveModule);
-		const activeBrowserModules = browserModules.filter(isActiveModule);
-
-		return activeBrowserModules.flatMap((browserModule, moduleIndex) => {
-			const serverModule = activeServerModules[moduleIndex];
-			if (browserModule.disabled === true || browserModule.module?.split("/").at(-1) !== this.name) return [];
-			if (!serverModule || serverModule.disabled === true || serverModule.module !== browserModule.module) {
-				Log.warn(`Cannot match browser and server configuration for newsfeed ${moduleIndex}`);
-				return [];
-			}
-
-			const browserConfig = browserModule.config || {};
-			const serverConfig = serverModule.config || {};
-			const browserFeeds = browserConfig.feeds === undefined ? [DEFAULT_FEED] : browserConfig.feeds;
-			const serverFeeds = serverConfig.feeds === undefined ? [DEFAULT_FEED] : serverConfig.feeds;
-			const feedsMatch = Array.isArray(browserFeeds) && Array.isArray(serverFeeds)
-			  && browserFeeds.length === serverFeeds.length
-			  && browserFeeds.every((feed, feedIndex) => expandSecretPlaceholders(feed?.url) === serverFeeds[feedIndex]?.url);
-			if (!feedsMatch) {
-				Log.warn(`Cannot match browser and server feeds for newsfeed ${moduleIndex}`);
-				return [];
-			}
-
-			const urls = new Set();
-			return serverFeeds.flatMap((feed, feedIndex) => {
-				if (!feed || typeof feed !== "object" || urls.has(feed.url)) return [];
-				urls.add(feed.url);
-				return [{ feedId: `${moduleIndex}:${feedIndex}`, feed, config: serverConfig }];
-			});
+		const urlsByModule = new Map();
+		return getConfiguredModuleEntries(this.name, "feeds", [DEFAULT_FEED]).flatMap(({ entryId, moduleIndex, entry, config }) => {
+			if (!entry || typeof entry !== "object") return [];
+			if (!urlsByModule.has(moduleIndex)) urlsByModule.set(moduleIndex, new Set());
+			const urls = urlsByModule.get(moduleIndex);
+			if (urls.has(entry.url)) return [];
+			urls.add(entry.url);
+			return [{ feedId: entryId, feed: entry, config }];
 		});
 	},
 

@@ -39,7 +39,7 @@ describe("Calendar duplicate detection", () => {
 	 * @returns {object[]} the events createEventList returns for display
 	 */
 	const displayed = (first, second) => {
-		calendar.calendarData = { "https://a.example/cal.ics": { events: first }, "https://b.example/cal.ics": { events: second } };
+		calendar.calendarData = { "0:0": { events: first }, "0:1": { events: second } };
 		return calendar.createEventList(true);
 	};
 

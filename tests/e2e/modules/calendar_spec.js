@@ -191,4 +191,32 @@ describe("Calendar module", () => {
 			await testTextContain(".calendar", "Error in the calendar module. Authorization failed");
 		});
 	});
+
+	describe("Secret URL", () => {
+		beforeAll(async () => {
+			vi.stubEnv("SECRET_CALENDAR_TOKEN", "private-calendar-token");
+			await helpers.startApplication("tests/configs/modules/calendar/secret_ids.js");
+			await helpers.getDocument();
+			page = helpers.getPage();
+		});
+
+		afterAll(() => vi.unstubAllEnvs());
+
+		it("broadcasts calendar IDs without the configured URL", async () => {
+			await testElementLength(".calendar .event", 0, "not");
+			const payload = await page.evaluate(() => new Promise((resolve, reject) => {
+				const module = MM.getModules().find((item) => item.name === "calendar");
+				const socket = module.socket().socket;
+				const timer = setTimeout(() => reject(new Error("CALENDAR_EVENTS timeout")), 3000);
+				socket.once("CALENDAR_EVENTS", (data) => {
+					clearTimeout(timer);
+					resolve(data);
+				});
+				module.sendSocketNotification("GET_CALENDARS");
+			}));
+
+			expect(payload.calendarId).toBe("0:0");
+			expect(JSON.stringify(payload)).not.toContain("private-calendar-token");
+		});
+	});
 });

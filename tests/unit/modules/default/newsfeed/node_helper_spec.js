@@ -143,10 +143,12 @@ describe("newsfeed node_helper", () => {
 
 	it("registers duplicate URLs only once per module instance", () => {
 		const feeds = [{ url: "https://example.com/feed" }, { title: "Duplicate", url: "https://example.com/feed" }];
-		const { helper } = loadNewsfeedNodeHelper({ modules: [{ module: "newsfeed", config: { feeds } }] });
+		const modules = [{ module: "newsfeed", config: { feeds } }, { module: "newsfeed", config: { feeds } }];
+		const { helper, fetcherInstances } = loadNewsfeedNodeHelper({ modules });
 		helper.socketNotificationReceived("GET_FEEDS");
 
-		expect([...helper.feeds.keys()]).toEqual(["0:0"]);
+		expect([...helper.feeds.keys()]).toEqual(["0:0", "1:0"]);
+		expect(fetcherInstances).toHaveLength(1);
 	});
 
 	it("does not expand article URL placeholders in socket responses", () => {
