@@ -114,35 +114,14 @@ Module.register("calendar", {
 		// indicate no data available yet
 		this.loaded = false;
 
-		// current fetch errors, keyed by calendar url
+		// current fetch errors, keyed by calendar ID
 		this.errors = {};
 
-		// data holder of calendar url. Avoid fade out/in on updateDom (one for each calendar update)
+		// tracks which calendar IDs have already been displayed
 		this.calendarDisplayer = {};
 
 		this.config.calendars.forEach((calendar) => {
 			calendar.url = calendar.url.replace("webcal://", "http://");
-
-			const calendarConfig = {
-				maximumEntries: calendar.maximumEntries,
-				maximumNumberOfDays: calendar.maximumNumberOfDays,
-				pastDaysCount: calendar.pastDaysCount,
-				broadcastPastEvents: calendar.broadcastPastEvents,
-				selfSignedCert: calendar.selfSignedCert,
-				excludedEvents: calendar.excludedEvents,
-				hideEventsDeclinedBy: calendar.hideEventsDeclinedBy,
-				fetchInterval: calendar.fetchInterval
-			};
-
-			if (typeof calendar.symbolClass === "undefined" || calendar.symbolClass === null) {
-				calendarConfig.symbolClass = "";
-			}
-			if (typeof calendar.titleClass === "undefined" || calendar.titleClass === null) {
-				calendarConfig.titleClass = "";
-			}
-			if (typeof calendar.timeClass === "undefined" || calendar.timeClass === null) {
-				calendarConfig.timeClass = "";
-			}
 
 			// we check user and password here for backwards compatibility with old configs
 			if (calendar.user && calendar.pass) {
@@ -154,12 +133,9 @@ Module.register("calendar", {
 				};
 			}
 
-			/*
-			 * tell helper to start a fetcher for this calendar
-			 * fetcher till cycle
-			 */
-			this.addCalendar(calendar.url, calendar.auth, calendarConfig);
 		});
+
+		this.sendSocketNotification("GET_CALENDARS");
 
 		// for backward compatibility titleReplace
 		if (typeof this.config.titleReplace !== "undefined") {
@@ -174,57 +150,53 @@ Module.register("calendar", {
 
 	notificationReceived (notification, payload) {
 		if (notification === "FETCH_CALENDAR") {
-			this.sendSocketNotification(notification, { url: payload.url, id: this.identifier });
+			const calendarId = payload?.calendarId ?? this.calendarIdForUrl(payload?.url);
+			if (this.getCalendarById(calendarId)) this.sendSocketNotification(notification, calendarId);
 		}
 	},
 
 	// Override socket notification handler.
 	socketNotificationReceived (notification, payload) {
 
-		if (this.identifier !== payload.id) {
-			return;
-		}
+		const calendarId = payload.calendarId;
+		if (!this.getCalendarById(calendarId)) return;
 
 		if (notification === "CALENDAR_EVENTS") {
-			// have we received events for this url
-			if (!this.calendarData[payload.url]) {
-				// no, setup the structure to hold the info
-				this.calendarData[payload.url] = { events: null, checksum: null };
+			if (!this.calendarData[calendarId]) {
+				this.calendarData[calendarId] = { events: null, checksum: null };
 			}
-			// save the event list
-			this.calendarData[payload.url].events = payload.events;
+			this.calendarData[calendarId].events = payload.events;
 
 			// a successful fetch clears the error of this calendar; the UI must then be redrawn
 			// even if the events did not change, otherwise the error stays visible
-			const recovered = payload.url in this.errors;
-			delete this.errors[payload.url];
+			const recovered = calendarId in this.errors;
+			delete this.errors[calendarId];
 			this.loaded = true;
 
 			if (this.config.broadcastEvents) {
 				this.broadcastEvents();
 			}
 			// if the checksum is the same
-			if (!recovered && this.calendarData[payload.url].checksum === payload.checksum) {
+			if (!recovered && this.calendarData[calendarId].checksum === payload.checksum) {
 				// then don't update the UI
 				return;
 			}
 			// haven't seen or the checksum is different
-			this.calendarData[payload.url].checksum = payload.checksum;
+			this.calendarData[calendarId].checksum = payload.checksum;
 
 			if (!this.config.updateOnFetch && !recovered) {
-				if (this.calendarDisplayer[payload.url] === undefined) {
+				if (this.calendarDisplayer[calendarId] === undefined) {
 					// calendar will never displayed, so display it
 					this.updateDom(this.config.animationSpeed);
 					// set this calendar as displayed
-					this.calendarDisplayer[payload.url] = true;
+					this.calendarDisplayer[calendarId] = true;
 				} else {
 					Log.debug("[calendar] DOM not updated waiting self update()");
 				}
 				return;
 			}
 		} else if (notification === "CALENDAR_ERROR") {
-			// errors without url (e.g. malformed url) cannot be attributed to a calendar
-			this.errors[payload.url ?? ""] = this.translate(payload.error_type);
+			this.errors[calendarId] = this.translate(payload.error_type);
 			this.loaded = true;
 		}
 
@@ -245,26 +217,27 @@ Module.register("calendar", {
 
 	/**
 	 * Name used for a calendar in the stale note: its configured name, or else its hostname.
-	 * @param {string} url The calendar url
+	 * @param {string} calendarId The calendar ID
 	 * @returns {string} the label
 	 */
-	staleLabelForUrl (url) {
-		const name = this.calendarNameForUrl(url);
+	staleLabelForId (calendarId) {
+		const name = this.calendarNameForId(calendarId);
 		if (name) return name;
+		const calendarUrl = this.getCalendarById(calendarId)?.url || calendarId;
 		try {
-			return new URL(url).hostname;
+			return new URL(calendarUrl).hostname;
 		} catch {
-			return url;
+			return calendarUrl;
 		}
 	},
 
 	/**
 	 * Text of the note shown for a calendar whose last fetch failed.
-	 * @param {string} url The calendar url
+	 * @param {string} calendarId The calendar ID
 	 * @returns {string} e.g. "Work: No internet connection."
 	 */
-	staleNoteText (url) {
-		return `${this.staleLabelForUrl(url)}: ${this.errors[url]}`;
+	staleNoteText (calendarId) {
+		return `${this.staleLabelForId(calendarId)}: ${this.errors[calendarId]}`;
 	},
 
 	/**
@@ -273,7 +246,7 @@ Module.register("calendar", {
 	 * @returns {string[]} note texts
 	 */
 	staleNotes () {
-		return [...new Set(Object.keys(this.errors).map((url) => this.staleNoteText(url)))];
+		return [...new Set(Object.keys(this.errors).map((calendarId) => this.staleNoteText(calendarId)))];
 	},
 
 	/**
@@ -355,15 +328,15 @@ Module.register("calendar", {
 			const eventWrapper = document.createElement("tr");
 
 			if (this.config.coloredText) {
-				eventWrapper.style.cssText = `color:${this.colorForUrl(event.url, false)}`;
+				eventWrapper.style.cssText = `color:${this.colorForId(event.calendarId, false)}`;
 			}
 
 			if (this.config.coloredBackground) {
-				eventWrapper.style.backgroundColor = this.colorForUrl(event.url, true);
+				eventWrapper.style.backgroundColor = this.colorForId(event.calendarId, true);
 			}
 
 			if (this.config.coloredBorder) {
-				eventWrapper.style.borderColor = this.colorForUrl(event.url, false);
+				eventWrapper.style.borderColor = this.colorForId(event.calendarId, false);
 			}
 
 			eventWrapper.className = "event-wrapper normal event";
@@ -377,10 +350,10 @@ Module.register("calendar", {
 
 			if (this.config.displaySymbol) {
 				if (this.config.coloredSymbol) {
-					symbolWrapper.style.cssText = `color:${this.colorForUrl(event.url, false)}`;
+					symbolWrapper.style.cssText = `color:${this.colorForId(event.calendarId, false)}`;
 				}
 
-				const symbolClass = this.symbolClassForUrl(event.url);
+				const symbolClass = this.symbolClassForId(event.calendarId);
 				symbolWrapper.className = `symbol ${symbolClass}`;
 
 				const symbols = this.symbolsForEvent(event);
@@ -400,7 +373,7 @@ Module.register("calendar", {
 			let repeatingCountTitle = "";
 
 			if (this.config.displayRepeatingCountTitle && event.firstYear !== undefined) {
-				repeatingCountTitle = this.countTitleForUrl(event.url);
+				repeatingCountTitle = this.countTitleForId(event.calendarId);
 
 				if (repeatingCountTitle !== "") {
 					const thisYear = eventStartDateMoment.year(),
@@ -437,7 +410,7 @@ Module.register("calendar", {
 
 			titleWrapper.innerHTML = CalendarUtils.shorten(event.displayTitle, this.config.maxTitleLength, this.config.wrapEvents, this.config.maxTitleLines) + repeatingCountTitle;
 
-			const titleClass = this.titleClassForUrl(event.url);
+			const titleClass = this.titleClassForId(event.calendarId);
 
 			if (!this.config.coloredText) {
 				titleWrapper.className = `title bright ${titleClass}`;
@@ -445,7 +418,7 @@ Module.register("calendar", {
 				titleWrapper.className = `title ${titleClass}`;
 			}
 
-			if (event.url in this.errors) {
+			if (event.calendarId in this.errors) {
 				this.markStale(eventWrapper, symbolWrapper, titleWrapper);
 			}
 
@@ -463,7 +436,7 @@ Module.register("calendar", {
 					timeWrapper.innerHTML = CalendarUtils.buildRelativeTimeText(event, eventStartDateMoment, eventEndDateMoment, now, this.config, this.translate.bind(this));
 				}
 
-				timeWrapper.className = `time light ${this.timeClassForUrl(event.url)}`;
+				timeWrapper.className = `time light ${this.timeClassForId(event.calendarId)}`;
 				eventWrapper.appendChild(timeWrapper);
 			}
 
@@ -490,15 +463,15 @@ Module.register("calendar", {
 					}
 
 					if (this.config.coloredText) {
-						locationRow.style.cssText = `color:${this.colorForUrl(event.url, false)}`;
+						locationRow.style.cssText = `color:${this.colorForId(event.calendarId, false)}`;
 					}
 
 					if (this.config.coloredBackground) {
-						locationRow.style.backgroundColor = this.colorForUrl(event.url, true);
+						locationRow.style.backgroundColor = this.colorForId(event.calendarId, true);
 					}
 
 					if (this.config.coloredBorder) {
-						locationRow.style.borderColor = this.colorForUrl(event.url, false);
+						locationRow.style.borderColor = this.colorForId(event.calendarId, false);
 					}
 
 					const descCell = document.createElement("td");
@@ -567,11 +540,11 @@ Module.register("calendar", {
 
 		let events = [];
 
-		for (const calendarUrl in this.calendarData) {
-			const calendar = this.calendarData[calendarUrl].events;
-			const remainingEntries = this.maximumEntriesForUrl(calendarUrl);
-			const maxPastDaysCompare = now.clone().subtract(this.maximumPastDaysForUrl(calendarUrl), "days");
-			const by_url_calevents = [];
+		for (const calendarId in this.calendarData) {
+			const calendar = this.calendarData[calendarId].events;
+			const remainingEntries = this.maximumEntriesForId(calendarId);
+			const maxPastDaysCompare = now.clone().subtract(this.maximumPastDaysForId(calendarId), "days");
+			const calendarEvents = [];
 			for (const e in calendar) {
 				const event = JSON.parse(JSON.stringify(calendar[e])); // clone object
 				const eventStartDateMoment = this.timestampToMoment(event.startDate);
@@ -595,7 +568,7 @@ Module.register("calendar", {
 					}
 				}
 
-				event.url = calendarUrl;
+				event.calendarId = calendarId;
 				this.setRelativeDayFlags(event, eventStartDateMoment, now);
 
 				/*
@@ -630,23 +603,23 @@ Module.register("calendar", {
 
 					for (const splitEvent of splitEvents) {
 						if (this.timestampToMoment(splitEvent.endDate).isAfter(now) && this.timestampToMoment(splitEvent.endDate).isSameOrBefore(future)) {
-							by_url_calevents.push(splitEvent);
+							calendarEvents.push(splitEvent);
 						}
 					}
 				} else {
-					by_url_calevents.push(event);
+					calendarEvents.push(event);
 				}
 			}
 			if (limitNumberOfEntries) {
 				// sort entries before clipping
-				by_url_calevents.sort((a, b) => {
+				calendarEvents.sort((a, b) => {
 					return a.startDate - b.startDate;
 				});
-				Log.debug(`[calendar] pushing ${by_url_calevents.length} events to total with room for ${remainingEntries}`);
-				events = events.concat(by_url_calevents.slice(0, remainingEntries));
+				Log.debug(`[calendar] pushing ${calendarEvents.length} events to total with room for ${remainingEntries}`);
+				events = events.concat(calendarEvents.slice(0, remainingEntries));
 				Log.debug(`[calendar] events for calendar=${events.length}`);
 			} else {
-				events = events.concat(by_url_calevents);
+				events = events.concat(calendarEvents);
 			}
 		}
 		Log.info(`[calendar] sorting events count=${events.length}`);
@@ -709,44 +682,19 @@ Module.register("calendar", {
 	},
 
 	/**
-	 * Requests node helper to add calendar url.
-	 * @param {string} url The calendar url to add
-	 * @param {object} auth The authentication method and credentials
-	 * @param {object} calendarConfig The config of the specific calendar
-	 */
-	addCalendar (url, auth, calendarConfig) {
-		this.sendSocketNotification("ADD_CALENDAR", {
-			id: this.identifier,
-			url: url,
-			excludedEvents: calendarConfig.excludedEvents || this.config.excludedEvents,
-			hideEventsDeclinedBy: calendarConfig.hideEventsDeclinedBy || this.config.hideEventsDeclinedBy,
-			maximumEntries: calendarConfig.maximumEntries || this.config.maximumEntries,
-			maximumNumberOfDays: calendarConfig.maximumNumberOfDays || this.config.maximumNumberOfDays,
-			pastDaysCount: calendarConfig.pastDaysCount || this.config.pastDaysCount,
-			fetchInterval: calendarConfig.fetchInterval || this.config.fetchInterval,
-			symbolClass: calendarConfig.symbolClass,
-			titleClass: calendarConfig.titleClass,
-			timeClass: calendarConfig.timeClass,
-			auth: auth,
-			broadcastPastEvents: calendarConfig.broadcastPastEvents || this.config.broadcastPastEvents,
-			selfSignedCert: calendarConfig.selfSignedCert || this.config.selfSignedCert
-		});
-	},
-
-	/**
 	 * Retrieves the symbols for a specific event.
 	 * @param {object} event Event to look for.
 	 * @returns {string[]} The symbols
 	 */
 	symbolsForEvent (event) {
-		let symbols = this.getCalendarPropertyAsArray(event.url, "symbol", this.config.defaultSymbol);
+		let symbols = this.getCalendarPropertyAsArray(event.calendarId, "symbol", this.config.defaultSymbol);
 
-		if (event.recurringEvent === true && this.hasCalendarProperty(event.url, "recurringSymbol")) {
-			symbols = this.mergeUnique(this.getCalendarPropertyAsArray(event.url, "recurringSymbol", this.config.defaultSymbol), symbols);
+		if (event.recurringEvent === true && this.hasCalendarProperty(event.calendarId, "recurringSymbol")) {
+			symbols = this.mergeUnique(this.getCalendarPropertyAsArray(event.calendarId, "recurringSymbol", this.config.defaultSymbol), symbols);
 		}
 
-		if (event.fullDayEvent === true && this.hasCalendarProperty(event.url, "fullDaySymbol")) {
-			symbols = this.mergeUnique(this.getCalendarPropertyAsArray(event.url, "fullDaySymbol", this.config.defaultSymbol), symbols);
+		if (event.fullDayEvent === true && this.hasCalendarProperty(event.calendarId, "fullDaySymbol")) {
+			symbols = this.mergeUnique(this.getCalendarPropertyAsArray(event.calendarId, "fullDaySymbol", this.config.defaultSymbol), symbols);
 		}
 
 		// If custom symbol is set, replace event symbol
@@ -755,7 +703,7 @@ Module.register("calendar", {
 				const needle = new RegExp(ev.keyword, "gi");
 				if (needle.test(event.title)) {
 					// Get the class name from the custom event or fall back to the calendar configuration
-					const className = ev.symbolClassName || this.getCalendarProperty(event.url, "symbolClassName", this.config.defaultSymbolClassName);
+					const className = ev.symbolClassName || this.getCalendarProperty(event.calendarId, "symbolClassName", this.config.defaultSymbolClassName);
 					symbols[0] = className + ev.symbol;
 					break;
 				}
@@ -773,9 +721,9 @@ Module.register("calendar", {
 		);
 	},
 
-	createDateHeadersTimeWrapper (url) {
+	createDateHeadersTimeWrapper (calendarId) {
 		const timeWrapper = document.createElement("td");
-		timeWrapper.className = `time light ${this.config.flipDateHeaderTitle ? "align-right " : "align-left "}${this.timeClassForUrl(url)}`;
+		timeWrapper.className = `time light ${this.config.flipDateHeaderTitle ? "align-right " : "align-left "}${this.timeClassForId(calendarId)}`;
 		timeWrapper.style.paddingLeft = "2px";
 		timeWrapper.style.textAlign = this.config.flipDateHeaderTitle ? "right" : "left";
 		return timeWrapper;
@@ -791,7 +739,7 @@ Module.register("calendar", {
 		if (event.fullDayEvent) {
 			const adjustedEndMoment = CalendarUtils.getAdjustedFullDayEndMoment(eventEndDateMoment);
 			if (this.config.showEnd && !this.config.showEndsOnlyWithDuration && !eventStartDateMoment.isSame(adjustedEndMoment, "d")) {
-				const timeWrapper = this.createDateHeadersTimeWrapper(event.url);
+				const timeWrapper = this.createDateHeadersTimeWrapper(event.calendarId);
 				timeWrapper.innerHTML = `-${CalendarUtils.capFirst(adjustedEndMoment.format(this.config.fullDayEventDateFormat))}`;
 				eventWrapper.appendChild(timeWrapper);
 				if (!this.config.flipDateHeaderTitle) titleWrapper.classList.add("align-right");
@@ -800,7 +748,7 @@ Module.register("calendar", {
 				titleWrapper.classList.add("align-left");
 			}
 		} else {
-			const timeWrapper = this.createDateHeadersTimeWrapper(event.url);
+			const timeWrapper = this.createDateHeadersTimeWrapper(event.calendarId);
 			timeWrapper.innerHTML = eventStartDateMoment.format("LT");
 
 			// In dateheaders mode, keep the end as time-only to avoid redundant date info under a date header.
@@ -816,99 +764,118 @@ Module.register("calendar", {
 	},
 
 	/**
-	 * Retrieves the symbolClass for a specific calendar url.
-	 * @param {string} url The calendar url
+	 * Resolves a public ID belonging to this instance.
+	 * @param {string} calendarId Calendar identifier.
+	 * @returns {object|undefined} The matching calendar configuration.
+	 */
+	getCalendarById (calendarId) {
+		if (typeof calendarId !== "string") return undefined;
+		const match = (/^(0|[1-9]\d*):(0|[1-9]\d*)$/).exec(calendarId);
+		if (match && Number(match[1]) === this.data?.index) return this.config.calendars[Number(match[2])];
+		return undefined;
+	},
+
+	/**
+	 * Returns the public ID for a configured calendar URL.
+	 * @param {string} url Configured calendar URL.
+	 * @returns {string|undefined} Calendar ID, or undefined when the URL is not configured.
+	 */
+	calendarIdForUrl (url) {
+		if (typeof url !== "string") return undefined;
+		const normalizedUrl = url.replace("webcal://", "http://");
+		const calendarIndex = this.config.calendars.findIndex((calendar) => calendar?.url === normalizedUrl);
+		return calendarIndex < 0 ? undefined : `${this.data.index}:${calendarIndex}`;
+	},
+
+	/**
+	 * Retrieves the symbolClass for a specific calendar.
+	 * @param {string} calendarId The calendar ID
 	 * @returns {string} The class to be used for the symbols of the calendar
 	 */
-	symbolClassForUrl (url) {
-		return this.getCalendarProperty(url, "symbolClass", "");
+	symbolClassForId (calendarId) {
+		return this.getCalendarProperty(calendarId, "symbolClass", "");
 	},
 
 	/**
-	 * Retrieves the titleClass for a specific calendar url.
-	 * @param {string} url The calendar url
+	 * Retrieves the titleClass for a specific calendar.
+	 * @param {string} calendarId The calendar ID
 	 * @returns {string} The class to be used for the title of the calendar
 	 */
-	titleClassForUrl (url) {
-		return this.getCalendarProperty(url, "titleClass", "");
+	titleClassForId (calendarId) {
+		return this.getCalendarProperty(calendarId, "titleClass", "");
 	},
 
 	/**
-	 * Retrieves the timeClass for a specific calendar url.
-	 * @param {string} url The calendar url
+	 * Retrieves the timeClass for a specific calendar.
+	 * @param {string} calendarId The calendar ID
 	 * @returns {string} The class to be used for the time of the calendar
 	 */
-	timeClassForUrl (url) {
-		return this.getCalendarProperty(url, "timeClass", "");
+	timeClassForId (calendarId) {
+		return this.getCalendarProperty(calendarId, "timeClass", "");
 	},
 
 	/**
-	 * Retrieves the calendar name for a specific calendar url.
-	 * @param {string} url The calendar url
+	 * Retrieves the calendar name.
+	 * @param {string} calendarId The calendar ID
 	 * @returns {string} The name of the calendar
 	 */
-	calendarNameForUrl (url) {
-		return this.getCalendarProperty(url, "name", "");
+	calendarNameForId (calendarId) {
+		return this.getCalendarProperty(calendarId, "name", "");
 	},
 
 	/**
-	 * Retrieves the color for a specific calendar url.
-	 * @param {string} url The calendar url
+	 * Retrieves the color for a specific calendar.
+	 * @param {string} calendarId The calendar ID
 	 * @param {boolean} isBg Determines if we fetch the bgColor or not
 	 * @returns {string} The color
 	 */
-	colorForUrl (url, isBg) {
-		return this.getCalendarProperty(url, isBg ? "bgColor" : "color", "#fff");
+	colorForId (calendarId, isBg) {
+		return this.getCalendarProperty(calendarId, isBg ? "bgColor" : "color", "#fff");
 	},
 
 	/**
-	 * Retrieves the count title for a specific calendar url.
-	 * @param {string} url The calendar url
+	 * Retrieves the count title for a specific calendar.
+	 * @param {string} calendarId The calendar ID
 	 * @returns {string} The title
 	 */
-	countTitleForUrl (url) {
-		return this.getCalendarProperty(url, "repeatingCountTitle", this.config.defaultRepeatingCountTitle);
+	countTitleForId (calendarId) {
+		return this.getCalendarProperty(calendarId, "repeatingCountTitle", this.config.defaultRepeatingCountTitle);
 	},
 
 	/**
-	 * Retrieves the maximum entry count for a specific calendar url.
-	 * @param {string} url The calendar url
+	 * Retrieves the maximum entry count for a specific calendar.
+	 * @param {string} calendarId The calendar ID
 	 * @returns {number} The maximum entry count
 	 */
-	maximumEntriesForUrl (url) {
-		return this.getCalendarProperty(url, "maximumEntries", this.config.maximumEntries);
+	maximumEntriesForId (calendarId) {
+		return this.getCalendarProperty(calendarId, "maximumEntries", this.config.maximumEntries);
 	},
 
 	/**
-	 * Retrieves the maximum count of past days which events of should be displayed for a specific calendar url.
-	 * @param {string} url The calendar url
+	 * Retrieves the maximum number of past days to show for a specific calendar.
+	 * @param {string} calendarId The calendar ID
 	 * @returns {number} The maximum past days count
 	 */
-	maximumPastDaysForUrl (url) {
-		return this.getCalendarProperty(url, "pastDaysCount", this.config.pastDaysCount);
+	maximumPastDaysForId (calendarId) {
+		return this.getCalendarProperty(calendarId, "pastDaysCount", this.config.pastDaysCount);
 	},
 
 	/**
-	 * Helper method to retrieve the property for a specific calendar url.
-	 * @param {string} url The calendar url
+	 * Helper method to retrieve a property for a specific calendar.
+	 * @param {string} calendarId The calendar ID
 	 * @param {string} property The property to look for
 	 * @param {string} defaultValue The value if the property is not found
 	 * @returns {string} The property
 	 */
-	getCalendarProperty (url, property, defaultValue) {
-		for (const calendar of this.config.calendars) {
-			if (calendar.url === url && calendar.hasOwnProperty(property)) {
-				return calendar[property];
-			}
-		}
-
-		return defaultValue;
+	getCalendarProperty (calendarId, property, defaultValue) {
+		const calendar = this.getCalendarById(calendarId);
+		return calendar?.hasOwnProperty(property) ? calendar[property] : defaultValue;
 	},
 
-	getCalendarPropertyAsArray (url, property, defaultValue) {
-		let p = this.getCalendarProperty(url, property, defaultValue);
+	getCalendarPropertyAsArray (calendarId, property, defaultValue) {
+		let p = this.getCalendarProperty(calendarId, property, defaultValue);
 		if (property === "symbol" || property === "recurringSymbol" || property === "fullDaySymbol") {
-			const className = this.getCalendarProperty(url, "symbolClassName", this.config.defaultSymbolClassName);
+			const className = this.getCalendarProperty(calendarId, "symbolClassName", this.config.defaultSymbolClassName);
 			if (p instanceof Array) {
 				const t = [];
 				p.forEach((n) => { t.push(className + n); });
@@ -920,8 +887,8 @@ Module.register("calendar", {
 		return p;
 	},
 
-	hasCalendarProperty (url, property) {
-		return !!this.getCalendarProperty(url, property, undefined);
+	hasCalendarProperty (calendarId, property) {
+		return !!this.getCalendarProperty(calendarId, property, undefined);
 	},
 
 	/**
@@ -932,9 +899,9 @@ Module.register("calendar", {
 		const eventList = this.createEventList(false);
 		for (const event of eventList) {
 			event.symbol = this.symbolsForEvent(event);
-			event.calendarName = this.calendarNameForUrl(event.url);
-			event.color = this.colorForUrl(event.url, false);
-			delete event.url;
+			event.calendarName = this.calendarNameForId(event.calendarId);
+			event.color = this.colorForId(event.calendarId, false);
+			delete event.calendarId;
 		}
 
 		this.sendNotification("CALENDAR_EVENTS", eventList);

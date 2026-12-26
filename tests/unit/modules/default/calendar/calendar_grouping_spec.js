@@ -24,7 +24,8 @@ const loadCalendar = function (config, events) {
 		hideDuplicates: false,
 		...config
 	};
-	calendar.calendarData = { [CALENDAR_URL]: { events } };
+	calendar.data = { index: 0 };
+	calendar.calendarData = { "0:0": { events } };
 	return calendar;
 };
 
