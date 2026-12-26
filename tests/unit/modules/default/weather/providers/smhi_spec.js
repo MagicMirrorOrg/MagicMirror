@@ -148,6 +148,50 @@ describe("SMHIProvider", () => {
 		});
 	});
 
+	describe("Polar Day And Night", () => {
+		const fetchCurrentAt = async (time) => {
+			const provider = new SMHIProvider({
+				lat: 67.8558,
+				lon: 20.2253,
+				type: "current"
+			});
+
+			const dataPromise = new Promise((resolve) => {
+				provider.setCallbacks(resolve, vi.fn());
+			});
+
+			// Kiruna, clear sky (symbol_code 1)
+			const kirunaData = JSON.parse(JSON.stringify(smhiData));
+			kirunaData.geometry.coordinates = [20.2253, 67.8558];
+			kirunaData.timeSeries = [kirunaData.timeSeries[0]];
+			kirunaData.timeSeries[0].time = time;
+			kirunaData.timeSeries[0].data.symbol_code = 1;
+
+			server.use(
+				http.get("https://opendata-download-metfcst.smhi.se/*", () => {
+					return HttpResponse.json(kirunaData);
+				})
+			);
+
+			await provider.initialize();
+			provider.start();
+
+			return dataPromise;
+		};
+
+		it("should use the night icon during polar night", async () => {
+			const result = await fetchCurrentAt("2026-12-21T10:00:00Z");
+
+			expect(result.weatherType).toBe("night-clear");
+		});
+
+		it("should use the day icon during polar day, also at midnight", async () => {
+			const result = await fetchCurrentAt("2026-06-21T22:00:00Z");
+
+			expect(result.weatherType).toBe("day-sunny");
+		});
+	});
+
 	describe("Forecast Parsing", () => {
 		it("should parse daily forecast data", async () => {
 			const provider = new SMHIProvider({
