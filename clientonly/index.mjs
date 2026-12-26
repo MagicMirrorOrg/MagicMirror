@@ -1,7 +1,6 @@
 import { spawn } from "node:child_process";
 import http from "node:http";
 import https from "node:https";
-import electron from "electron";
 
 /**
  * Get command line parameters
@@ -117,7 +116,8 @@ const startClient = async (config, prefix) => {
 		configReturn.tls = config.tls;
 		env.config = JSON.stringify(configReturn);
 
-		// Spawn electron application
+		// Load Electron only after parameters and display configuration are valid.
+		const { default: electron } = await import("electron");
 		const child = spawn(electron, elecParams, options);
 
 		// Pipe all child process output to current stdout
