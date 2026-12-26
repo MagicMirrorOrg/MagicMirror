@@ -35,4 +35,19 @@ describe("newsfeed item limit", () => {
 		expect(newsfeed.newsItems.map((item) => item.title)).toEqual(["News C", "News D"]);
 	});
 
+	it.each([
+		["title", "News", "Text [ad]"],
+		["description", "News [ad]", "Text"],
+		["both", "News", "Text"],
+		[true, "News", "Text"]
+	])("should remove end tags according to removeEndTags %s", (removeEndTags, title, description) => {
+		Object.assign(newsfeed.config, { removeEndTags, endTags: [" [ad]"] });
+		newsfeed.isShowingDescription = true;
+
+		newsfeed.generateFeed({
+			"0:0": [{ ...createItem("News [ad]", 1), description: "Text [ad]" }]
+		});
+
+		expect(newsfeed.newsItems[0]).toMatchObject({ title, description });
+	});
 });
