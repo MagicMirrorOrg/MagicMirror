@@ -1,0 +1,58 @@
+{
+	"LOADING": "Đang tải …",
+
+	"DAYBEFOREYESTERDAY": "Hôm kia",
+	"YESTERDAY": "Hôm qua",
+	"TODAY": "Hôm nay",
+	"TOMORROW": "Ngày mai",
+	"DAYAFTERTOMORROW": "Ngày kia",
+	"RUNNING": "Kết thúc sau {timeUntilEnd}",
+	"EMPTY": "Không có sự kiện sắp tới.",
+	"WEEK": "Tuần {weekNumber}",
+	"WEEK_SHORT": "Tuần {weekNumber}",
+
+	"N": "B",
+	"NNE": "BĐB",
+	"NE": "ĐB",
+	"ENE": "ĐĐB",
+	"E": "Đ",
+	"ESE": "ĐĐN",
+	"SE": "ĐN",
+	"SSE": "NĐN",
+	"S": "N",
+	"SSW": "NTN",
+	"SW": "TN",
+	"WSW": "TTN",
+	"W": "T",
+	"WNW": "TTB",
+	"NW": "TB",
+	"NNW": "BTB",
+
+	"FEELS": "Cảm giác như {DEGREE}",
+	"PRECIP_POP": "Khả năng mưa",
+	"PRECIP_AMOUNT": "Lượng mưa",
+
+	"MODULE_CONFIG_CHANGED": "Các tùy chọn cấu hình của module {MODULE_NAME} đã thay đổi.\nVui lòng xem tài liệu.",
+	"MODULE_CONFIG_ERROR": "Lỗi trong module {MODULE_NAME}. {ERROR}",
+	"MODULE_ERROR_MALFORMED_URL": "URL không hợp lệ.",
+	"MODULE_ERROR_NO_CONNECTION": "Không có kết nối Internet.",
+	"MODULE_ERROR_UNAUTHORIZED": "Xác thực thất bại.",
+	"MODULE_ERROR_RATE_LIMITED": "Quá nhiều yêu cầu. Sẽ thử lại sau.",
+	"MODULE_ERROR_SERVER_ERROR": "Lỗi máy chủ. Sẽ thử lại sau.",
+	"MODULE_ERROR_CLIENT_ERROR": "Yêu cầu thất bại.",
+	"MODULE_ERROR_UNSPECIFIED": "Xem nhật ký để biết thêm chi tiết.",
+
+	"NEWSFEED_NO_ITEMS": "Hiện chưa có tin tức nào.",
+	"NEWSFEED_ARTICLE_UNAVAILABLE": "Không thể hiển thị bài viết ở đây.",
+
+	"UPDATE_NOTIFICATION": "Đã có bản cập nhật cho MagicMirror².",
+	"UPDATE_NOTIFICATION_MODULE": "Đã có bản cập nhật cho module {MODULE_NAME}.",
+	"UPDATE_INFO_SINGLE": "Bản đang cài chậm hơn nhánh {BRANCH_NAME} {COMMIT_COUNT} commit.",
+	"UPDATE_INFO_MULTIPLE": "Bản đang cài chậm hơn nhánh {BRANCH_NAME} {COMMIT_COUNT} commit.",
+	"UPDATE_NOTIFICATION_DONE": "Đã cập nhật xong module {MODULE_NAME}",
+	"UPDATE_NOTIFICATION_ERROR": "Lỗi khi cập nhật module {MODULE_NAME}",
+	"UPDATE_NOTIFICATION_NEED-RESTART": "Cần khởi động lại MagicMirror.",
+
+	"ALERT_TITLE": "Thông báo từ MagicMirror²",
+	"ALERT_WELCOME": "Chào mừng! Khởi động thành công."
+}
