@@ -43,6 +43,8 @@ const CalendarUtils = {
 			return "";
 		}
 
+		const text = string.trim();
+
 		// Order matters: "&" must be escaped first, otherwise the entities added below would be escaped again.
 		const escapeHtml = (value) => value
 			.replaceAll("&", "&amp;")
@@ -52,7 +54,7 @@ const CalendarUtils = {
 			.replaceAll("'", "&#39;");
 
 		if (wrapEvents === true) {
-			const words = string.split(" ");
+			const words = text.split(" ");
 			let temp = "";
 			let currentLine = "";
 			let line = 0;
@@ -82,10 +84,10 @@ const CalendarUtils = {
 
 			return (temp + escapeHtml(currentLine)).trim();
 		} else {
-			if (maxLength && typeof maxLength === "number" && string.trim().length > maxLength) {
-				return `${escapeHtml(string.trim().slice(0, maxLength))}…`;
+			if (maxLength && typeof maxLength === "number" && text.length > maxLength) {
+				return `${escapeHtml(text.slice(0, maxLength))}…`;
 			} else {
-				return escapeHtml(string.trim());
+				return escapeHtml(text);
 			}
 		}
 	},
