@@ -1,18 +1,19 @@
 import fs from "node:fs";
+import path from "node:path";
 import * as helpers from "./helpers/global-setup.mjs";
 
-describe("All font files from roboto.css should be downloadable", () => {
-	const fontFiles = [];
-	// Statements below filters out all 'url' lines in the CSS file
-	const fileContent = fs.readFileSync(`${global.root_path}/css/roboto.css`, "utf8");
-	const regex = /\burl\(['"]([^'"]+)['"]\)/g;
-	let match = regex.exec(fileContent);
-	while (match !== null) {
-		// Push 1st match group onto fontFiles stack
-		fontFiles.push(match[1]);
-		// Find the next one
-		match = regex.exec(fileContent);
-	}
+const collectCssPaths = (pattern, content, basePath = "") => {
+	return [...content.matchAll(pattern)].map((match) => path.posix.join(basePath, match[1]));
+};
+
+describe("All font assets from roboto.css should be downloadable", () => {
+	const wrapperContent = fs.readFileSync(`${global.root_path}/css/roboto.css`, "utf8");
+	const stylesheets = collectCssPaths(/@import\s+["']([^"']+)["'];/g, wrapperContent, "css");
+	const fontFiles = stylesheets.flatMap((stylesheet) => {
+		const content = fs.readFileSync(path.join(global.root_path, stylesheet), "utf8");
+		return collectCssPaths(/\burl\(['"]?([^'")]+)['"]?\)/g, content, path.posix.dirname(stylesheet));
+	});
+	const assets = [...stylesheets, ...fontFiles];
 
 	beforeAll(async () => {
 		await helpers.startApplication("tests/configs/without_modules.js");
@@ -22,9 +23,8 @@ describe("All font files from roboto.css should be downloadable", () => {
 		await helpers.stopApplication();
 	});
 
-	it.each(fontFiles)("should return 200 HTTP code for file '%s'", async (fontFile) => {
-		const fontUrl = `http://localhost:8080/fonts/${fontFile}`;
-		const res = await fetch(fontUrl);
+	it.each(assets)("should return 200 HTTP code for file '/%s'", async (asset) => {
+		const res = await fetch(`http://localhost:8080/${asset}`);
 		expect(res.status).toBe(200);
 	});
 });
