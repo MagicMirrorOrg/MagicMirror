@@ -212,7 +212,7 @@ Module.register("clock", {
 				moonSet = nextMoonTimes.set;
 			}
 			// moonRise and moonSet can both be in the future while the moon that rose yesterday is still up
-			const isVisible = SunCalc.getMoonPosition(now.toDate(), this.config.lat, this.config.lon).altitude > 0;
+			const isVisible = SunCalc.getMoonPosition(now.toDate(), this.config.lat, this.config.lon).altitude > 0 || moonTimes.alwaysUp === true;
 			const showFraction = ["both", "percent"].includes(this.config.showMoonTimes);
 			const showUnicode = ["both", "phase"].includes(this.config.showMoonTimes);
 			const illuminatedFractionString = `${Math.round(moonIllumination.fraction * 100)}%`;

@@ -126,18 +126,28 @@ describe("Clock module", () => {
 			vi.unstubAllGlobals();
 		});
 
+		const isMoonHighlighted = (time) => {
+			vi.setSystemTime(new Date(time));
+
+			const [digital] = clockModule.getDom().children;
+			const moon = digital.children.find((child) => child.className.startsWith("moon"));
+
+			return moon.innerHTML.startsWith("<span class=\"bright\">");
+		};
+
 		// In Berlin the moon rose on 2026-12-25 at 17:36, set on 2026-12-26 at 10:17 and rose again at 19:11
 		it.each([
 			["after midnight, when it rose the evening before", "2026-12-26T02:00:00+01:00", true],
 			["between moonset and moonrise", "2026-12-26T14:00:00+01:00", false],
 			["after moonrise", "2026-12-26T22:00:00+01:00", true]
 		])("highlights the moon only while it is up: %s", (_, time, isUp) => {
-			vi.setSystemTime(new Date(time));
+			expect(isMoonHighlighted(time)).toBe(isUp);
+		});
 
-			const [digital] = clockModule.getDom().children;
-			const moon = digital.children.find((child) => child.className.startsWith("moon"));
+		it("highlights the moon all day when it does not set, also while only its upper limb is up", () => {
+			Object.assign(clockModule.config, { timezone: "UTC", lat: -62, lon: 13.4 });
 
-			expect(moon.innerHTML.startsWith("<span class=\"bright\">")).toBe(isUp);
+			expect(isMoonHighlighted("2026-01-15T21:17:00Z")).toBe(true);
 		});
 	});
 });
