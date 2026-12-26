@@ -8,9 +8,10 @@ const delay = (time) => {
  * Run clientonly with given arguments and return result
  * @param {string[]} args command line arguments
  * @param {object} env environment variables to merge (replaces process.env)
+ * @param {number} timeout process timeout in milliseconds
  * @returns {object} result with status and stderr
  */
-const runClientOnly = (args = [], env = {}) => {
+const runClientOnly = (args = [], env = {}, timeout = 1000) => {
 	// Start with minimal env and merge provided env
 	const testEnv = {
 		PATH: process.env.PATH,
@@ -21,7 +22,7 @@ const runClientOnly = (args = [], env = {}) => {
 	const result = spawnSync("node", ["clientonly/index.mjs", ...args], {
 		env: testEnv,
 		encoding: "utf-8",
-		timeout: 5000
+		timeout
 	});
 	return result;
 };
@@ -29,74 +30,36 @@ const runClientOnly = (args = [], env = {}) => {
 describe("Clientonly parameter handling", () => {
 
 	describe("Missing parameters", () => {
-		it("should fail without any parameters", () => {
-			const result = runClientOnly();
+		it.each([
+			["without arguments", []],
+			["with only address", ["--address", "192.168.1.10"]],
+			["with only port", ["--port", "8080"]]
+		])("should fail %s", (_description, args) => {
+			const result = runClientOnly(args);
+			expect(result.error).toBeUndefined();
 			expect(result.status).toBe(1);
 			expect(result.stderr).toContain("Usage:");
-		});
-
-		it("should fail with only address parameter", () => {
-			const result = runClientOnly(["--address", "192.168.1.10"]);
-			expect(result.status).toBe(1);
-			expect(result.stderr).toContain("Usage:");
-		});
-
-		it("should fail with only port parameter", () => {
-			const result = runClientOnly(["--port", "8080"]);
-			expect(result.status).toBe(1);
-			expect(result.stderr).toContain("Usage:");
+			expect(result.stderr).not.toContain("Downloading Electron binary");
 		});
 	});
 
 	describe("Local address rejection", () => {
-		it("should fail with localhost address", () => {
-			const result = runClientOnly(["--address", "localhost", "--port", "8080"]);
+		it.each(["localhost", "127.0.0.1", "::1", "::ffff:127.0.0.1"])("should reject %s", (address) => {
+			const result = runClientOnly(["--address", address, "--port", "8080"]);
+			expect(result.error).toBeUndefined();
 			expect(result.status).toBe(1);
 			expect(result.stderr).toContain("Usage:");
-		});
-
-		it("should fail with 127.0.0.1 address", () => {
-			const result = runClientOnly(["--address", "127.0.0.1", "--port", "8080"]);
-			expect(result.status).toBe(1);
-			expect(result.stderr).toContain("Usage:");
-		});
-
-		it("should fail with ::1 address", () => {
-			const result = runClientOnly(["--address", "::1", "--port", "8080"]);
-			expect(result.status).toBe(1);
-			expect(result.stderr).toContain("Usage:");
-		});
-
-		it("should fail with ::ffff:127.0.0.1 address", () => {
-			const result = runClientOnly(["--address", "::ffff:127.0.0.1", "--port", "8080"]);
-			expect(result.status).toBe(1);
-			expect(result.stderr).toContain("Usage:");
+			expect(result.stderr).not.toContain("Downloading Electron binary");
 		});
 	});
 
 	describe("Port validation", () => {
-		it("should fail with port 0", () => {
-			const result = runClientOnly(["--address", "192.168.1.10", "--port", "0"]);
+		it.each(["0", "-1", "65536", "abc"])("should reject port %s", (port) => {
+			const result = runClientOnly(["--address", "192.168.1.10", "--port", port]);
+			expect(result.error).toBeUndefined();
 			expect(result.status).toBe(1);
 			expect(result.stderr).toContain("Invalid port number");
-		});
-
-		it("should fail with negative port", () => {
-			const result = runClientOnly(["--address", "192.168.1.10", "--port", "-1"]);
-			expect(result.status).toBe(1);
-			expect(result.stderr).toContain("Invalid port number");
-		});
-
-		it("should fail with port above 65535", () => {
-			const result = runClientOnly(["--address", "192.168.1.10", "--port", "65536"]);
-			expect(result.status).toBe(1);
-			expect(result.stderr).toContain("Invalid port number");
-		});
-
-		it("should fail with non-numeric port", () => {
-			const result = runClientOnly(["--address", "192.168.1.10", "--port", "abc"]);
-			expect(result.status).toBe(1);
-			expect(result.stderr).toContain("Invalid port number");
+			expect(result.stderr).not.toContain("Downloading Electron binary");
 		});
 
 		it("should accept valid port 8080", () => {
