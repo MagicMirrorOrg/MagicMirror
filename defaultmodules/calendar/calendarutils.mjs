@@ -82,7 +82,7 @@ const CalendarUtils = {
 
 			return (temp + escapeHtml(currentLine)).trim();
 		} else {
-			if (maxLength && typeof maxLength === "number" && string.length > maxLength) {
+			if (maxLength && typeof maxLength === "number" && string.trim().length > maxLength) {
 				return `${escapeHtml(string.trim().slice(0, maxLength))}…`;
 			} else {
 				return escapeHtml(string.trim());

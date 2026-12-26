@@ -97,6 +97,10 @@ describe("Calendar utils tests", () => {
 			expect(CalendarUtils.shorten("Example event at 12 o clock", 10, true, 3)).toBe("Example <br>event at 12 o <br>clock");
 		});
 
+		it("should not shorten a string that only exceeds maxLength because of surrounding whitespace", () => {
+			expect(CalendarUtils.shorten("  Meeting  ", 7)).toBe("Meeting");
+		});
+
 		it("should not shorten into three lines if wrap is false", () => {
 			expect(CalendarUtils.shorten("Example event at 12 o clock", 10, false, 3)).toBe("Example ev…");
 		});
