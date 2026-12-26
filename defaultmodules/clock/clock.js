@@ -211,7 +211,8 @@ Module.register("clock", {
 				const nextMoonTimes = SunCalc.getMoonTimes(now.clone().add(1, "day"), this.config.lat, this.config.lon);
 				moonSet = nextMoonTimes.set;
 			}
-			const isVisible = now.isBetween(moonRise, moonSet) || moonTimes.alwaysUp === true;
+			// moonRise and moonSet can both be in the future while the moon that rose yesterday is still up
+			const isVisible = SunCalc.getMoonPosition(now.toDate(), this.config.lat, this.config.lon).altitude > 0;
 			const showFraction = ["both", "percent"].includes(this.config.showMoonTimes);
 			const showUnicode = ["both", "phase"].includes(this.config.showMoonTimes);
 			const illuminatedFractionString = `${Math.round(moonIllumination.fraction * 100)}%`;
