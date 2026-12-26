@@ -1,6 +1,7 @@
 const translations = {
 	en: "translations/en.json", // English
 	af: "translations/af.json", // Afrikaans
+	ar: "translations/ar.json", // Arabic
 	az: "translations/az.json", // Azerbaijani
 	bg: "translations/bg.json", // Bulgarian
 	ca: "translations/ca.json", // Catalan
