@@ -43,6 +43,7 @@ const translations = {
 	tlh: "translations/tlh.json", // Klingon
 	tr: "translations/tr.json", // Turkish
 	uk: "translations/uk.json", // Ukrainian
+	vi: "translations/vi.json", // Vietnamese
 	"zh-cn": "translations/zh-cn.json", // Simplified Chinese
 	"zh-tw": "translations/zh-tw.json" // Traditional Chinese
 };
