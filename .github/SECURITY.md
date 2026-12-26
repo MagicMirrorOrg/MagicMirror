@@ -11,12 +11,7 @@ We take security seriously and encourage responsible disclosure of vulnerabiliti
 
 **Please keep vulnerability details private** — do not post them in public GitHub issues.
 
-Instead, reach out privately via the MagicMirror forum to one of the core developers:
-
-- [rejas](https://forum.magicmirror.builders/user/rejas)
-- [karsten13](https://forum.magicmirror.builders/user/karsten13)
-- [sdetweil](https://forum.magicmirror.builders/user/sdetweil)
-- [Kristjan](https://forum.magicmirror.builders/user/kristjanesperanto)
+Report vulnerabilities through [GitHub Private Vulnerability Reporting](https://github.com/MagicMirrorOrg/MagicMirror/security/advisories/new). This is the only supported reporting channel.
 
 Please include, if possible:
 
