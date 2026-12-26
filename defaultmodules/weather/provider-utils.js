@@ -53,6 +53,10 @@ const applyTimezoneOffset = (date, offsetMinutes) => {
  */
 const limitDecimals = (value, decimals) => {
 	const str = value.toString();
+	if (str.includes("e")) {
+		const factor = 10 ** decimals;
+		return Math.trunc(value * factor) / factor;
+	}
 	if (str.includes(".")) {
 		const parts = str.split(".");
 		if (parts[1].length > decimals) {

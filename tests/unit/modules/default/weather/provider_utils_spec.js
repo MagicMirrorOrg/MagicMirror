@@ -64,6 +64,11 @@ describe("Weather provider utils tests", () => {
 			expect(providerUtils.limitDecimals(12.9999, 2)).toBe(12.99);
 			expect(providerUtils.limitDecimals(12.9999, 0)).toBe(12);
 		});
+
+		it("should handle values written in exponential notation", () => {
+			expect(providerUtils.limitDecimals(1.23456e-7, 4)).toBe(0);
+			expect(providerUtils.limitDecimals(1.23456e-7, 8)).toBe(1.2e-7);
+		});
 	});
 
 	describe("getSunTimes", () => {
