@@ -81,8 +81,8 @@
 		]
 	},
 	"dependencies": {
-		"@fontsource/roboto": "^5.3.1",
-		"@fontsource/roboto-condensed": "^5.3.1",
+		"@fontsource/roboto": "^6.0.0",
+		"@fontsource/roboto-condensed": "^6.0.0",
 		"@fortawesome/fontawesome-free": "^7.3.1",
 		"animate.css": "^4.1.1",
 		"croner": "^11.1.0",
