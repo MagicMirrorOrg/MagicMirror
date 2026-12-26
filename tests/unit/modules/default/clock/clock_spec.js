@@ -1,4 +1,5 @@
 import moment from "moment-timezone";
+import * as SunCalc from "suncalc";
 import defaults from "../../../../../js/defaults.mjs";
 
 describe("Clock module", () => {
@@ -100,6 +101,53 @@ describe("Clock module", () => {
 			expect(updates).toHaveLength(3);
 			expect(updates[2].getSeconds()).toBe(34);
 			expect(updates[2].getMilliseconds()).toBeLessThan(100);
+		});
+	});
+
+	describe("moon times", () => {
+		const createElement = () => ({
+			innerHTML: "",
+			style: {},
+			classList: { add () {} },
+			children: [],
+			appendChild (child) {
+				this.children.push(child);
+			}
+		});
+
+		beforeEach(() => {
+			vi.stubGlobal("SunCalc", SunCalc);
+			vi.stubGlobal("formatTime", (config, time) => moment(time).format("HH:mm"));
+			vi.stubGlobal("document", { createElement });
+			Object.assign(clockModule.config, { showMoonTimes: true, timezone: "Europe/Berlin", lat: 52.52, lon: 13.405 });
+		});
+
+		afterEach(() => {
+			vi.unstubAllGlobals();
+		});
+
+		const isMoonHighlighted = (time) => {
+			vi.setSystemTime(new Date(time));
+
+			const [digital] = clockModule.getDom().children;
+			const moon = digital.children.find((child) => child.className.startsWith("moon"));
+
+			return moon.innerHTML.startsWith("<span class=\"bright\">");
+		};
+
+		// In Berlin the moon rose on 2026-12-25 at 17:36, set on 2026-12-26 at 10:17 and rose again at 19:11
+		it.each([
+			["after midnight, when it rose the evening before", "2026-12-26T02:00:00+01:00", true],
+			["between moonset and moonrise", "2026-12-26T14:00:00+01:00", false],
+			["after moonrise", "2026-12-26T22:00:00+01:00", true]
+		])("highlights the moon only while it is up: %s", (_, time, isUp) => {
+			expect(isMoonHighlighted(time)).toBe(isUp);
+		});
+
+		it("highlights the moon all day when it does not set, also while only its upper limb is up", () => {
+			Object.assign(clockModule.config, { timezone: "UTC", lat: -62, lon: 13.4 });
+
+			expect(isMoonHighlighted("2026-01-15T21:17:00Z")).toBe(true);
 		});
 	});
 });
