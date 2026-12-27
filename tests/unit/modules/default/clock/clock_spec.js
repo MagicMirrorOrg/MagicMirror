@@ -134,7 +134,7 @@ describe("Clock module", () => {
 
 			return {
 				isUp: innerHTML.startsWith("<span class=\"bright\">"),
-				texts: innerHTML.split("</span>").map((part) => part.replace(/<[^>]*>/g, "").trim()).filter(Boolean)
+				texts: Array.from(innerHTML.matchAll(/>([^<>]+)</g), ([, text]) => text.trim())
 			};
 		};
 
