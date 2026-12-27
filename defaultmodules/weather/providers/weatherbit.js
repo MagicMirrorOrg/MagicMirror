@@ -177,7 +177,8 @@ class WeatherbitProvider extends WeatherProvider {
 
 		for (const forecast of data.data) {
 			days.push({
-				date: new Date(forecast.datetime),
+				// A date-only string parses as UTC and can display as the previous day.
+				date: new Date(`${forecast.valid_date ?? forecast.datetime}T00:00:00`),
 				minTemperature: forecast.min_temp !== undefined ? parseFloat(forecast.min_temp) : null,
 				maxTemperature: forecast.max_temp !== undefined ? parseFloat(forecast.max_temp) : null,
 				precipitationAmount: forecast.precip !== undefined ? parseFloat(forecast.precip) : 0,

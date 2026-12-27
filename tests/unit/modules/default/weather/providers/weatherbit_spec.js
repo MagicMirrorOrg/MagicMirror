@@ -187,6 +187,33 @@ describe("WeatherbitProvider", () => {
 			expect(day).toHaveProperty("weatherType");
 			expect(day).toHaveProperty("precipitationProbability");
 		});
+
+		it("keeps the local forecast day for valid_date and legacy datetime responses", async () => {
+			const provider = new WeatherbitProvider({ apiKey: "test-key", type: "forecast" });
+			const dataPromise = new Promise((resolve, reject) => {
+				provider.setCallbacks(resolve, reject);
+			});
+
+			server.use(
+				http.get(WEATHERBIT_FORECAST_URL, () => HttpResponse.json({
+					data: [
+						{ ...forecastData.data[0], valid_date: "2026-03-08", datetime: undefined },
+						{ ...forecastData.data[1], valid_date: undefined, datetime: "2026-03-09" }
+					]
+				}))
+			);
+
+			vi.stubEnv("TZ", "America/New_York");
+			try {
+				provider.initialize();
+				provider.start();
+				const days = await dataPromise;
+				expect(days.map((day) => day.date)).toEqual([new Date(2026, 2, 8), new Date(2026, 2, 9)]);
+			} finally {
+				provider.stop();
+				vi.unstubAllEnvs();
+			}
+		});
 	});
 
 	describe("Hourly Parsing", () => {
