@@ -222,7 +222,7 @@ Module.register("newsfeed", {
 	getFeedProperty (feed, property) {
 		let res = this.config[property];
 		const f = this.getFeedById(feed);
-		if (f && f[property]) res = f[property];
+		if (f && Object.hasOwn(f, property) && f[property] != null) res = f[property];
 		return res;
 	},
 
