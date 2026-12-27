@@ -155,7 +155,8 @@ const cardinalToDegrees = (direction) => {
 		NW: 315,
 		NNW: 337.5
 	};
-	return directions[direction] ?? null;
+	const normalized = typeof direction === "string" ? direction.trim().toUpperCase() : direction;
+	return Object.hasOwn(directions, normalized) ? directions[normalized] : null;
 };
 
 /**
