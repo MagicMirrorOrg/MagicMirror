@@ -256,6 +256,58 @@ describe("WeatherAPIProvider", () => {
 			expect(result[0].sunrise).toBeInstanceOf(Date);
 			expect(result[0].sunset).toBeInstanceOf(Date);
 		});
+
+		it("should limit daily forecast entries using maxNumberOfDays instead of maxEntries", async () => {
+			const baseResponse = buildWeatherApiResponse();
+			const sevenDayResponse = {
+				...baseResponse,
+				forecast: {
+					forecastday: Array.from({ length: 7 }, (_, index) => ({
+						...baseResponse.forecast.forecastday[0],
+						date: `2100-01-0${index + 1}`,
+						date_epoch: 4102444800 + index * 86400
+					}))
+				}
+			};
+
+			server.use(
+				http.get(WEATHER_API_URL, () => HttpResponse.json(sevenDayResponse))
+			);
+
+			const sevenDayProvider = new WeatherAPIProvider({
+				lat: 43.65,
+				lon: -79.38,
+				apiKey: "test-key",
+				type: "forecast",
+				maxNumberOfDays: 7
+			});
+
+			const sevenDayResult = new Promise((resolve) => {
+				sevenDayProvider.setCallbacks(resolve, vi.fn());
+			});
+
+			await sevenDayProvider.initialize();
+			sevenDayProvider.start();
+
+			expect(await sevenDayResult).toHaveLength(7);
+
+			const threeDayProvider = new WeatherAPIProvider({
+				lat: 43.65,
+				lon: -79.38,
+				apiKey: "test-key",
+				type: "forecast",
+				maxNumberOfDays: 3
+			});
+
+			const threeDayResult = new Promise((resolve) => {
+				threeDayProvider.setCallbacks(resolve, vi.fn());
+			});
+
+			await threeDayProvider.initialize();
+			threeDayProvider.start();
+
+			expect(await threeDayResult).toHaveLength(3);
+		});
 	});
 
 	describe("Hourly Parsing", () => {
