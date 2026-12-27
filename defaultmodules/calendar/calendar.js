@@ -545,6 +545,13 @@ Module.register("calendar", {
 			const remainingEntries = this.maximumEntriesForId(calendarId);
 			const maxPastDaysCompare = now.clone().subtract(this.maximumPastDaysForId(calendarId), "days");
 			const calendarEvents = [];
+			const addEvent = (event) => {
+				// The entries of split events are compared one by one, because the list holds no whole multi-day events then
+				if (limitNumberOfEntries && this.config.hideDuplicates && (this.listContainsEvent(events, event) || this.listContainsEvent(calendarEvents, event))) {
+					return;
+				}
+				calendarEvents.push(event);
+			};
 			for (const e in calendar) {
 				const event = JSON.parse(JSON.stringify(calendar[e])); // clone object
 				const eventStartDateMoment = this.timestampToMoment(event.startDate);
@@ -561,9 +568,6 @@ Module.register("calendar", {
 						continue;
 					}
 					if (this.config.hideOngoing && eventStartDateMoment.isBefore(now)) {
-						continue;
-					}
-					if (this.config.hideDuplicates && this.listContainsEvent(events, event)) {
 						continue;
 					}
 				}
@@ -603,11 +607,11 @@ Module.register("calendar", {
 
 					for (const splitEvent of splitEvents) {
 						if (this.timestampToMoment(splitEvent.endDate).isAfter(now) && this.timestampToMoment(splitEvent.endDate).isSameOrBefore(future)) {
-							calendarEvents.push(splitEvent);
+							addEvent(splitEvent);
 						}
 					}
 				} else {
-					calendarEvents.push(event);
+					addEvent(event);
 				}
 			}
 			if (limitNumberOfEntries) {

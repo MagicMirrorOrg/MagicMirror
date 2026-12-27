@@ -59,6 +59,17 @@ describe("Calendar duplicate detection", () => {
 		expect(displayed([event("Chorister Rehearsal")], [event("Chorister Rehearsal", start.clone().subtract(1, "hour"))])).toHaveLength(2);
 	});
 
+	it("hides duplicates of multi-day events that are split into one entry per day", () => {
+		calendar.config.sliceMultiDayEvents = true;
+		const trip = () => ({ ...event("Trip"), endDate: start.clone().add(2, "days").format("x") });
+
+		expect(displayed([trip()], [trip()]).map((entry) => entry.displayTitle)).toEqual(["Trip (1/3)", "Trip (2/3)", "Trip (3/3)"]);
+	});
+
+	it("hides duplicates in the same calendar", () => {
+		expect(displayed([event("Chorister Rehearsal"), event("Chorister Rehearsal")], [])).toHaveLength(1);
+	});
+
 	it("compares titles after customEvents transforms are applied", () => {
 		calendar.config.customEvents = [{ keyword: "🎵", transform: { search: "🎵 ", replace: "" } }];
 		expect(displayed([event("Chorister Rehearsal")], [event("🎵 Chorister Rehearsal")])).toHaveLength(1);
