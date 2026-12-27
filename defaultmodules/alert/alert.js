@@ -83,13 +83,6 @@ Module.register("alert", {
 
 		// Show alert
 		this.alerts[sender.name].show();
-
-		// Add timer to dismiss alert and overlay
-		if (alert.timer) {
-			setTimeout(() => {
-				this.hideAlert(sender);
-			}, alert.timer);
-		}
 	},
 
 	hideAlert (sender, close = true) {
