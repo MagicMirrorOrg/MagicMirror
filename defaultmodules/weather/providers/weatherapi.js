@@ -329,6 +329,9 @@ class WeatherAPIProvider extends WeatherProvider {
 	#generateDaily (data) {
 		const days = [];
 		const forecastDays = data.forecast.forecastday ?? [];
+		const maxDays = Number.isFinite(this.config.maxNumberOfDays)
+			? Math.max(1, this.config.maxNumberOfDays)
+			: 5;
 
 		for (const forecastDay of forecastDays) {
 			const weather = {};
@@ -385,7 +388,7 @@ class WeatherAPIProvider extends WeatherProvider {
 
 			days.push(weather);
 
-			if (days.length >= this.config.maxEntries) {
+			if (days.length >= maxDays) {
 				break;
 			}
 		}
