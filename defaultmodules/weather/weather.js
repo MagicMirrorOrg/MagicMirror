@@ -98,13 +98,6 @@ Module.register("weather", {
 	start () {
 		moment.locale(this.config.lang);
 
-		if (this.config.useKmh) {
-			Log.warn("[weather] Deprecation warning: Your are using the deprecated config values 'useKmh'. Please switch to windUnits!");
-			this.windUnits = "kmh";
-		} else if (this.config.useBeaufort) {
-			Log.warn("[weather] Deprecation warning: Your are using the deprecated config values 'useBeaufort'. Please switch to windUnits!");
-			this.windUnits = "beaufort";
-		}
 		if (typeof this.config.showHumidity === "boolean") {
 			Log.warn("[weather] Deprecation warning: Please consider updating showHumidity to the new style (config string).");
 			this.config.showHumidity = this.config.showHumidity ? "wind" : "none";
