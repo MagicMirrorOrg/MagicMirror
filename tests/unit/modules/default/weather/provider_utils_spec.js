@@ -192,4 +192,27 @@ describe("Weather provider utils tests", () => {
 			expect(providerUtils.getDateString(date)).toBe("2025-12-31");
 		});
 	});
+
+	describe("cardinalToDegrees", () => {
+		it("should convert cardinal directions to degrees", () => {
+			expect(providerUtils.cardinalToDegrees("N")).toBe(0);
+			expect(providerUtils.cardinalToDegrees("NNE")).toBe(22.5);
+			expect(providerUtils.cardinalToDegrees("SW")).toBe(225);
+		});
+
+		it("should return null for unknown directions", () => {
+			expect(providerUtils.cardinalToDegrees("")).toBeNull();
+			expect(providerUtils.cardinalToDegrees("XYZ")).toBeNull();
+			// Inherited Object.prototype members are not directions and must
+			// not leak into the numeric windFromDirection field.
+			expect(providerUtils.cardinalToDegrees("constructor")).toBeNull();
+			expect(providerUtils.cardinalToDegrees("toString")).toBeNull();
+			expect(providerUtils.cardinalToDegrees("__proto__")).toBeNull();
+		});
+
+		it("should accept lowercase and padded directions from providers", () => {
+			expect(providerUtils.cardinalToDegrees("nne")).toBe(22.5);
+			expect(providerUtils.cardinalToDegrees(" sw ")).toBe(225);
+		});
+	});
 });
