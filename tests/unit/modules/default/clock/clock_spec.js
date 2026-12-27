@@ -104,17 +104,56 @@ describe("Clock module", () => {
 		});
 	});
 
-	describe("moon times", () => {
-		const createElement = () => ({
-			innerHTML: "",
-			style: {},
-			classList: { add () {} },
-			children: [],
-			appendChild (child) {
-				this.children.push(child);
-			}
+	const createElement = () => ({
+		innerHTML: "",
+		style: {},
+		classList: { add () {} },
+		children: [],
+		appendChild (child) {
+			this.children.push(child);
+		}
+	});
+
+	describe("sun times", () => {
+		beforeEach(() => {
+			vi.stubGlobal("SunCalc", SunCalc);
+			vi.stubGlobal("formatTime", (config, time) => moment(time).tz(config.timezone).format("HH:mm"));
+			vi.stubGlobal("document", { createElement });
+			Object.assign(clockModule.config, { showSunTimes: true, timezone: "Europe/Oslo", lat: 69.65, lon: 18.96 });
 		});
 
+		afterEach(() => {
+			vi.unstubAllGlobals();
+		});
+
+		const getSun = (time) => {
+			vi.setSystemTime(new Date(time));
+
+			const [digital] = clockModule.getDom().children;
+			const { innerHTML } = digital.children.find((child) => child.className.startsWith("sun"));
+
+			return {
+				isUp: innerHTML.startsWith("<span class=\"bright\">"),
+				texts: innerHTML.split("</span>").map((part) => part.replace(/<[^>]*>/g, "").trim()).filter(Boolean)
+			};
+		};
+
+		// In northern Norway the sun stays down until 2026-01-15 and stays up between 2026-05-18 and 2026-07-26
+		it.each([
+			["before sunrise", "2026-03-01T06:00:00+01:00", false, ["1h 10m", "07:10", "16:44"]],
+			["while the sun is up", "2026-03-01T12:00:00+01:00", true, ["4h 44m", "07:10", "16:44"]],
+			["after sunset", "2026-03-01T18:00:00+01:00", false, ["13h 5m", "07:10", "16:44"]],
+			["during polar night", "2026-12-27T12:00:00+01:00", false, ["...", "...", "..."]],
+			["on the last day of polar night", "2026-01-14T06:00:00+01:00", false, ["29h 29m", "...", "..."]],
+			["when the sun rises and stays up", "2026-05-18T12:00:00+02:00", true, ["...", "00:51", "..."]],
+			["during midnight sun", "2026-06-21T12:00:00+02:00", true, ["...", "...", "..."]],
+			["when the sun sets for the first time after midnight sun", "2026-07-25T12:00:00+02:00", true, ["12h 37m", "...", "00:37"]]
+		])("shows the sun times %s", (_, time, isUp, texts) => {
+			expect(getSun(time)).toEqual({ isUp, texts });
+		});
+	});
+
+	describe("moon times", () => {
 		beforeEach(() => {
 			vi.stubGlobal("SunCalc", SunCalc);
 			vi.stubGlobal("formatTime", (config, time) => moment(time).format("HH:mm"));
