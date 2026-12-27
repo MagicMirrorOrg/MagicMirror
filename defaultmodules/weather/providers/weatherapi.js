@@ -482,6 +482,7 @@ class WeatherAPIProvider extends WeatherProvider {
 			1006: { day: "day-cloudy", night: "night-alt-cloudy" },
 			1009: { day: "day-sunny-overcast", night: "night-alt-partly-cloudy" },
 			1030: { day: "day-fog", night: "night-fog" },
+			1036: { day: "smoke", night: "smoke" },
 			1063: { day: "day-sprinkle", night: "night-sprinkle" },
 			1066: { day: "day-snow-wind", night: "night-snow-wind" },
 			1069: { day: "day-sleet", night: "night-sleet" },
