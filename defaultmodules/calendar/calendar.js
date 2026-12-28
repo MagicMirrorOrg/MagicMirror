@@ -373,15 +373,11 @@ Module.register("calendar", {
 			let repeatingCountTitle = "";
 
 			if (this.config.displayRepeatingCountTitle && event.firstYear !== undefined) {
-				repeatingCountTitle = this.countTitleForId(event.calendarId);
+				const countTitle = this.countTitleForId(event.calendarId);
+				const yearDiff = eventStartDateMoment.year() - event.firstYear;
 
-				if (repeatingCountTitle !== "") {
-					const thisYear = eventStartDateMoment.year(),
-						yearDiff = thisYear - event.firstYear;
-
-					if (yearDiff > 0) {
-						repeatingCountTitle = `, ${yearDiff} ${repeatingCountTitle}`;
-					}
+				if (countTitle !== "" && yearDiff > 0) {
+					repeatingCountTitle = `, ${yearDiff} ${countTitle}`;
 				}
 			}
 
