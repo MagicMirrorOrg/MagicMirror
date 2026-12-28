@@ -171,27 +171,26 @@ Module.register("clock", {
 		 */
 		if (this.config.showSunTimes) {
 			const sunTimes = SunCalc.getTimes(now, this.config.lat, this.config.lon);
-			const isVisible = now.isBetween(sunTimes.sunrise, sunTimes.sunset);
+			// sunrise and sunset are null on days without one, e.g. during polar night and midnight sun
+			const hasRisen = sunTimes.sunrise === null || sunTimes.sunrise.getTime() <= now.valueOf();
+			const hasSet = sunTimes.sunset !== null && sunTimes.sunset.getTime() < now.valueOf();
+			const isVisible = !sunTimes.alwaysDown && hasRisen && !hasSet;
 			let sunWrapperInnerHTML = "";
 
 			if (this.config.showSunTimes !== "disableNextEvent") {
-				let nextEvent;
-				if (now.isBefore(sunTimes.sunrise)) {
-					nextEvent = sunTimes.sunrise;
-				} else if (now.isBefore(sunTimes.sunset)) {
-					nextEvent = sunTimes.sunset;
-				} else {
-					const tomorrowSunTimes = SunCalc.getTimes(now.clone().add(1, "day"), this.config.lat, this.config.lon);
-					nextEvent = tomorrowSunTimes.sunrise;
+				const tomorrowSunTimes = SunCalc.getTimes(now.clone().add(1, "day"), this.config.lat, this.config.lon);
+				const nextEvent = [sunTimes.sunrise, sunTimes.sunset, tomorrowSunTimes.sunrise, tomorrowSunTimes.sunset].find((event) => event !== null && event.getTime() > now.valueOf());
+				let untilNextEventString = "...";
+				if (nextEvent) {
+					const untilNextEvent = moment.duration(nextEvent.getTime() - now.valueOf());
+					untilNextEventString = `${Math.floor(untilNextEvent.asHours())}h ${untilNextEvent.minutes()}m`;
 				}
-				const untilNextEvent = moment.duration(moment(nextEvent).diff(now));
-				const untilNextEventString = `${untilNextEvent.hours()}h ${untilNextEvent.minutes()}m`;
 
 				sunWrapperInnerHTML = `<span class="${isVisible ? "bright" : ""}"><i class="fas fa-sun" aria-hidden="true"></i> ${untilNextEventString}</span>`;
 			}
 
-			sunWrapperInnerHTML += `<span><i class="fas fa-arrow-up" aria-hidden="true"></i> ${formatTime(this.config, sunTimes.sunrise)}</span>`
-			  + `<span><i class="fas fa-arrow-down" aria-hidden="true"></i> ${formatTime(this.config, sunTimes.sunset)}</span>`;
+			sunWrapperInnerHTML += `<span><i class="fas fa-arrow-up" aria-hidden="true"></i> ${sunTimes.sunrise ? formatTime(this.config, sunTimes.sunrise) : "..."}</span>`
+			  + `<span><i class="fas fa-arrow-down" aria-hidden="true"></i> ${sunTimes.sunset ? formatTime(this.config, sunTimes.sunset) : "..."}</span>`;
 
 			sunWrapper.innerHTML = sunWrapperInnerHTML;
 			digitalWrapper.appendChild(sunWrapper);
