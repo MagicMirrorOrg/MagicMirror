@@ -1,4 +1,4 @@
-describe("Alert timer", () => {
+describe("Alert module", () => {
 	let alertModule;
 
 	beforeEach(async () => {
@@ -9,17 +9,18 @@ describe("Alert timer", () => {
 				alertModule = moduleDefinition;
 			})
 		};
-		// Dismisses itself after its ttl, like the real NotificationFx
+		// Dismisses itself after its ttl and calls onClose with a delay, like the real NotificationFx
 		global.NotificationFx = class {
 			constructor (options) {
 				this.options = options;
-				if (options.ttl) this.timer = setTimeout(() => this.options.onClose(), options.ttl);
+				if (options.ttl) this.timer = setTimeout(() => this.dismiss(), options.ttl);
 			}
 
 			show () {}
 
-			dismiss () {
+			dismiss (close = true) {
 				clearTimeout(this.timer);
+				if (close) setTimeout(() => this.options.onClose(), 25);
 			}
 		};
 
@@ -48,5 +49,34 @@ describe("Alert timer", () => {
 
 		vi.advanceTimersByTime(1500);
 		expect(alertModule.alerts.sender).toBeUndefined();
+	});
+
+	it("should keep an alert that is shown right after the previous one was hidden", async () => {
+		const sender = { name: "sender" };
+		await alertModule.showAlert({}, sender);
+		alertModule.notificationReceived("HIDE_ALERT", undefined, sender);
+		await alertModule.showAlert({}, sender);
+
+		vi.advanceTimersByTime(100);
+		expect(alertModule.alerts.sender).toBeDefined();
+	});
+
+	it("should not show an alert that was hidden while its template was rendering", async () => {
+		const sender = { name: "sender" };
+		const shown = alertModule.showAlert({}, sender);
+		alertModule.notificationReceived("HIDE_ALERT", undefined, sender);
+		await shown;
+
+		expect(alertModule.alerts.sender).toBeUndefined();
+		expect(alertModule.toggleBlur).not.toHaveBeenLastCalledWith(true);
+	});
+
+	it("should only show the last of two alerts sent while the template was rendering", async () => {
+		const show = vi.spyOn(global.NotificationFx.prototype, "show");
+		const sender = { name: "sender" };
+		await Promise.all([alertModule.showAlert({}, sender), alertModule.showAlert({}, sender)]);
+
+		expect(show).toHaveBeenCalledTimes(1);
+		expect(alertModule.alerts.sender).toBeDefined();
 	});
 });
