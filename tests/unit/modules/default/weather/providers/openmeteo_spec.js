@@ -256,6 +256,42 @@ describe("OpenMeteoProvider", () => {
 		});
 	});
 
+	describe("Weather Icons", () => {
+		it.each([
+			[3, "cloudy", "cloudy"], // overcast
+			[55, "rain", "rain"], // dense drizzle
+			[65, "rain", "rain"], // heavy rain
+			[67, "rain-mix", "rain-mix"], // heavy freezing rain
+			[75, "snow", "snow"], // heavy snow
+			[82, "day-rain", "night-rain"], // violent rain showers
+			[95, "day-thunderstorm", "night-thunderstorm"], // thunderstorm
+			[96, "day-sleet-storm", "night-sleet-storm"], // thunderstorm with slight hail
+			[99, "day-sleet-storm", "night-sleet-storm"] // thunderstorm with heavy hail
+		])("should show weather code %i as %s by day and %s by night", async (weathercode, dayIcon, nightIcon) => {
+			const provider = new OpenMeteoProvider({ lat: 48.14, lon: 11.58, type: "current" });
+
+			const getWeatherType = async (time) => {
+				const dataPromise = new Promise((resolve, reject) => {
+					provider.setCallbacks(resolve, reject);
+				});
+				server.use(
+					http.get("https://api.open-meteo.com/v1/forecast*", () => {
+						return HttpResponse.json({ ...currentData, current_weather: { ...currentData.current_weather, time, weathercode } });
+					})
+				);
+				await provider.initialize();
+				provider.start();
+				const { weatherType } = await dataPromise;
+				provider.stop();
+				return weatherType;
+			};
+
+			const { sunrise, sunset } = currentData.daily;
+			expect(await getWeatherType(sunrise[0] + 3600)).toBe(dayIcon);
+			expect(await getWeatherType(sunset[0] + 3600)).toBe(nightIcon);
+		});
+	});
+
 	describe("Error Handling", () => {
 		it("should call error callback on invalid API response", async () => {
 			const provider = new OpenMeteoProvider({
