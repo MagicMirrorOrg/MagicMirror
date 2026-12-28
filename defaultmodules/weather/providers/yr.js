@@ -1,5 +1,5 @@
 import Log from "logger";
-import { formatTimezoneOffset, getDateString, validateCoordinates } from "../provider-utils.js";
+import { formatTimezoneOffset, getDateString, getSunTimes, isDayTime, validateCoordinates } from "../provider-utils.js";
 import WeatherProvider from "../weatherprovider.js";
 import HTTPFetcher from "../../../js/http_fetcher.mjs";
 
@@ -268,7 +268,7 @@ class YrProvider extends WeatherProvider {
 		current.humidity = forecast.data.instant.details.relative_humidity;
 		current.weatherType = this.#convertWeatherType(
 			forecastXHours.summary?.symbol_code,
-			stellarInfo ? this.#isDayTime(current.date, stellarInfo) : true
+			this.#isDayTime(current.date)
 		);
 		current.precipitationAmount = forecastXHours.details?.precipitation_amount;
 		current.precipitationProbability = forecastXHours.details?.probability_of_precipitation;
@@ -369,7 +369,6 @@ class YrProvider extends WeatherProvider {
 			if (!forecast1h) continue;
 
 			const date = new Date(entry.time);
-			const stellarInfo = this.#getStellarInfoForDate(date);
 
 			const hourly = {
 				date: date,
@@ -381,7 +380,7 @@ class YrProvider extends WeatherProvider {
 				precipitationProbability: forecast1h.details?.probability_of_precipitation,
 				weatherType: this.#convertWeatherType(
 					forecast1h.summary?.symbol_code,
-					stellarInfo ? this.#isDayTime(date, stellarInfo) : true
+					this.#isDayTime(date)
 				)
 			};
 
@@ -432,19 +431,13 @@ class YrProvider extends WeatherProvider {
 
 	/**
 	 * Checks whether a date is between sunrise and sunset.
+	 * Calculates the sun times, because the cached stellar data only covers today.
 	 * @param {Date} date The date and time to check.
-	 * @param {object} stellarInfo Sunrise and sunset information.
 	 * @returns {boolean} True when the time is daytime.
 	 */
-	#isDayTime (date, stellarInfo) {
-		if (!stellarInfo || !stellarInfo.sunrise || !stellarInfo.sunset) {
-			return true;
-		}
-
-		const sunrise = new Date(stellarInfo.sunrise.time);
-		const sunset = new Date(stellarInfo.sunset.time);
-
-		return date >= sunrise && date < sunset;
+	#isDayTime (date) {
+		const { sunrise, sunset, alwaysDown } = getSunTimes(date, this.config.lat, this.config.lon);
+		return isDayTime(date, sunrise, sunset, alwaysDown);
 	}
 
 	/**
