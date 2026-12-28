@@ -1,5 +1,5 @@
 import Log from "logger";
-import { formatTimezoneOffset, getDateString, getSunTimes, isDayTime, validateCoordinates } from "../provider-utils.js";
+import { formatTimezoneOffset, getDateString, getSunTimes, isDayTime, validateAndRoundCoordinates } from "../provider-utils.js";
 import WeatherProvider from "../weatherprovider.js";
 import HTTPFetcher from "../../../js/http_fetcher.mjs";
 
@@ -55,7 +55,7 @@ class YrProvider extends WeatherProvider {
 	 */
 	async initialize () {
 		// Yr.no requires max 4 decimal places
-		validateCoordinates(this.config, 4);
+		validateAndRoundCoordinates(this.config, 4);
 		await this.#fetchStellarData();
 		this.#initializeFetcher();
 	}

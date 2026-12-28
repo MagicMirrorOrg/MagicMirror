@@ -66,6 +66,18 @@ describe("FMIProvider", () => {
 			expect(errorCallback).toHaveBeenCalledOnce();
 			expect(errorCallback.mock.calls[0][0]).toHaveProperty("message");
 		});
+
+		it("should report coordinates outside valid geographic bounds", async () => {
+			const provider = new FMIProvider({ lat: 90.00001, lon: 24.9384 });
+			const errorCallback = vi.fn();
+			provider.setCallbacks(vi.fn(), errorCallback);
+
+			await provider.initialize();
+
+			expect(errorCallback).toHaveBeenCalledWith(expect.objectContaining({
+				message: "Latitude must be a number between -90 and 90 and longitude between -180 and 180"
+			}));
+		});
 	});
 
 	describe("URL Construction", () => {

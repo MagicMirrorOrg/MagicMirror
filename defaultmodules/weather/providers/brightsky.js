@@ -1,5 +1,5 @@
 import Log from "logger";
-import { convertKmhToMs, getDateString, getSunTimes, isDayTime, validateCoordinates } from "../provider-utils.js";
+import { convertKmhToMs, getDateString, getSunTimes, isDayTime, validateAndRoundCoordinates } from "../provider-utils.js";
 import WeatherProvider from "../weatherprovider.js";
 
 // https://www.bigdatacloud.com/docs/api/free-reverse-geocode-to-city-api
@@ -57,7 +57,7 @@ class BrightSkyProvider extends WeatherProvider {
 	 */
 	async initialize () {
 		try {
-			validateCoordinates(this.config);
+			validateAndRoundCoordinates(this.config);
 		} catch (error) {
 			Log.error("[brightsky]", error.message);
 			this.#sendError(error.message);

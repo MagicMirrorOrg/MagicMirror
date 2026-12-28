@@ -64,8 +64,8 @@ describe("SMHIProvider", () => {
 	describe("Coordinate Validation", () => {
 		it("should limit coordinates to 6 decimal places", async () => {
 			const provider = new SMHIProvider({
-				lat: 59.32930123456789,
-				lon: 18.06860123456789
+				lat: 59.32930183456789,
+				lon: 18.06860183456789
 			});
 			provider.setCallbacks(vi.fn(), vi.fn());
 
@@ -77,9 +77,8 @@ describe("SMHIProvider", () => {
 
 			await provider.initialize();
 
-			// After validateCoordinates(config, 6), decimals should be truncated
-			expect(provider.config.lat.toString().split(".")[1]?.length).toBeLessThanOrEqual(6);
-			expect(provider.config.lon.toString().split(".")[1]?.length).toBeLessThanOrEqual(6);
+			expect(provider.config.lat).toBe(59.329302);
+			expect(provider.config.lon).toBe(18.068602);
 		});
 	});
 
