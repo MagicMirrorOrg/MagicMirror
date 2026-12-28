@@ -101,8 +101,9 @@ class YrProvider extends WeatherProvider {
 							// The requested local date (YYYY-MM-DD). when.interval[0] is the UTC start of the
 							// solar day, which falls on the previous date for locations east of Greenwich.
 							date: today,
-							sunrise: data.properties.sunrise,
-							sunset: data.properties.sunset
+							// MET Norway returns null times during polar night and midnight sun.
+							sunrise: data.properties.sunrise?.time ? new Date(data.properties.sunrise.time) : null,
+							sunset: data.properties.sunset?.time ? new Date(data.properties.sunset.time) : null
 						}
 					];
 				}
@@ -276,8 +277,8 @@ class YrProvider extends WeatherProvider {
 		current.maxTemperature = forecastXHours.details?.air_temperature_max;
 
 		if (stellarInfo) {
-			current.sunrise = new Date(stellarInfo.sunrise.time);
-			current.sunset = new Date(stellarInfo.sunset.time);
+			current.sunrise = stellarInfo.sunrise;
+			current.sunset = stellarInfo.sunset;
 		}
 
 		return current;
@@ -344,8 +345,8 @@ class YrProvider extends WeatherProvider {
 			};
 
 			if (stellarInfo) {
-				dayData.sunrise = new Date(stellarInfo.sunrise.time);
-				dayData.sunset = new Date(stellarInfo.sunset.time);
+				dayData.sunrise = stellarInfo.sunrise;
+				dayData.sunset = stellarInfo.sunset;
 			}
 
 			days.push(dayData);
@@ -449,8 +450,7 @@ class YrProvider extends WeatherProvider {
 	#convertWeatherType (symbolCode, isDayTime) {
 		if (!symbolCode) return null;
 
-		// Yr.no uses symbol codes like "clearsky_day", "partlycloudy_night", etc.
-		const symbol = symbolCode.replace(/_day|_night/g, "");
+		const symbol = symbolCode.replace(/_(?:day|night|polartwilight)$/, "");
 
 		const mappings = {
 			clearsky: isDayTime ? "day-sunny" : "night-clear",
