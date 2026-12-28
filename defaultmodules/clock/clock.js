@@ -172,15 +172,17 @@ Module.register("clock", {
 		if (this.config.showSunTimes) {
 			const sunTimes = SunCalc.getTimes(now, this.config.lat, this.config.lon);
 			// sunrise and sunset are null on days without one, e.g. during polar night and midnight sun
-			const isVisible = !sunTimes.alwaysDown && !now.isBefore(sunTimes.sunrise) && !now.isAfter(sunTimes.sunset);
+			const hasRisen = sunTimes.sunrise === null || sunTimes.sunrise.getTime() <= now.valueOf();
+			const hasSet = sunTimes.sunset !== null && sunTimes.sunset.getTime() < now.valueOf();
+			const isVisible = !sunTimes.alwaysDown && hasRisen && !hasSet;
 			let sunWrapperInnerHTML = "";
 
 			if (this.config.showSunTimes !== "disableNextEvent") {
 				const tomorrowSunTimes = SunCalc.getTimes(now.clone().add(1, "day"), this.config.lat, this.config.lon);
-				const nextEvent = [sunTimes.sunrise, sunTimes.sunset, tomorrowSunTimes.sunrise, tomorrowSunTimes.sunset].find((event) => now.isBefore(event));
+				const nextEvent = [sunTimes.sunrise, sunTimes.sunset, tomorrowSunTimes.sunrise, tomorrowSunTimes.sunset].find((event) => event !== null && event.getTime() > now.valueOf());
 				let untilNextEventString = "...";
 				if (nextEvent) {
-					const untilNextEvent = moment.duration(moment(nextEvent).diff(now));
+					const untilNextEvent = moment.duration(nextEvent.getTime() - now.valueOf());
 					untilNextEventString = `${Math.floor(untilNextEvent.asHours())}h ${untilNextEvent.minutes()}m`;
 				}
 
