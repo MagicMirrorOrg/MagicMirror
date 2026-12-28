@@ -356,6 +356,7 @@ class OpenMeteoProvider extends WeatherProvider {
 			86: "snow-showers-heavy",
 			95: "thunderstorm",
 			96: "thunderstorm-slight-hail",
+			97: "thunderstorm",
 			99: "thunderstorm-heavy-hail"
 		};
 
@@ -365,7 +366,7 @@ class OpenMeteoProvider extends WeatherProvider {
 			clear: isDayTime ? "day-sunny" : "night-clear",
 			"mainly-clear": isDayTime ? "day-cloudy" : "night-alt-cloudy",
 			"partly-cloudy": isDayTime ? "day-cloudy" : "night-alt-cloudy",
-			overcast: isDayTime ? "day-sunny-overcast" : "night-alt-partly-cloudy",
+			overcast: "cloudy",
 			fog: isDayTime ? "day-fog" : "night-fog",
 			"depositing-rime-fog": isDayTime ? "day-fog" : "night-fog",
 			"drizzle-light-intensity": isDayTime ? "day-sprinkle" : "night-sprinkle",
@@ -374,21 +375,21 @@ class OpenMeteoProvider extends WeatherProvider {
 			"drizzle-moderate-intensity": isDayTime ? "day-showers" : "night-showers",
 			"rain-moderate-intensity": isDayTime ? "day-showers" : "night-showers",
 			"rain-showers-moderate": isDayTime ? "day-showers" : "night-showers",
-			"drizzle-dense-intensity": isDayTime ? "day-thunderstorm" : "night-thunderstorm",
-			"rain-heavy-intensity": isDayTime ? "day-thunderstorm" : "night-thunderstorm",
-			"rain-showers-violent": isDayTime ? "day-thunderstorm" : "night-thunderstorm",
+			"drizzle-dense-intensity": "rain",
+			"rain-heavy-intensity": "rain",
+			"rain-showers-violent": isDayTime ? "day-rain" : "night-rain",
 			"freezing-rain-light-intensity": isDayTime ? "day-rain-mix" : "night-rain-mix",
 			"freezing-drizzle-light-intensity": "snowflake-cold",
 			"freezing-drizzle-dense-intensity": "snowflake-cold",
 			"snow-grains": isDayTime ? "day-sleet" : "night-sleet",
 			"snow-fall-slight-intensity": isDayTime ? "day-snow-wind" : "night-snow-wind",
 			"snow-fall-moderate-intensity": isDayTime ? "day-snow-wind" : "night-snow-wind",
-			"snow-fall-heavy-intensity": isDayTime ? "day-snow-thunderstorm" : "night-snow-thunderstorm",
-			"freezing-rain-heavy-intensity": isDayTime ? "day-snow-thunderstorm" : "night-snow-thunderstorm",
+			"snow-fall-heavy-intensity": "snow",
+			"freezing-rain-heavy-intensity": "rain-mix",
 			"snow-showers-slight": isDayTime ? "day-rain-mix" : "night-rain-mix",
 			"snow-showers-heavy": isDayTime ? "day-rain-mix" : "night-rain-mix",
 			thunderstorm: isDayTime ? "day-thunderstorm" : "night-thunderstorm",
-			"thunderstorm-slight-hail": isDayTime ? "day-sleet" : "night-sleet",
+			"thunderstorm-slight-hail": isDayTime ? "day-sleet-storm" : "night-sleet-storm",
 			"thunderstorm-heavy-hail": isDayTime ? "day-sleet-storm" : "night-sleet-storm"
 		};
 
