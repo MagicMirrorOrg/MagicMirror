@@ -1,5 +1,5 @@
 import Log from "logger";
-import { validateCoordinates } from "../provider-utils.js";
+import { validateAndRoundCoordinates } from "../provider-utils.js";
 import WeatherProvider from "../weatherprovider.js";
 import HTTPFetcher from "../../../js/http_fetcher.mjs";
 
@@ -155,7 +155,7 @@ class FMIProvider extends WeatherProvider {
 	 */
 	initialize () {
 		try {
-			validateCoordinates(this.config);
+			validateAndRoundCoordinates(this.config);
 
 			if (this.config.type === "current") {
 				this.#initializeObservationFetcher();

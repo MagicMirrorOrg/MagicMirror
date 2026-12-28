@@ -1,5 +1,5 @@
 import Log from "logger";
-import { getSunTimes, isDayTime, validateCoordinates } from "../provider-utils.js";
+import { getSunTimes, isDayTime, validateAndRoundCoordinates } from "../provider-utils.js";
 import WeatherProvider from "../weatherprovider.js";
 
 /**
@@ -65,7 +65,7 @@ class SMHIProvider extends WeatherProvider {
 	initialize () {
 		try {
 			// SMHI requires max 6 decimal places
-			validateCoordinates(this.config, 6);
+			validateAndRoundCoordinates(this.config, 6);
 			this.#initializeFetcher();
 		} catch (error) {
 			Log.error("[smhi] Initialization failed:", error);

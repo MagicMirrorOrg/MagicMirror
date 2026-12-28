@@ -45,24 +45,73 @@ describe("Weather provider utils tests", () => {
 		});
 	});
 
-	describe("limitDecimals", () => {
-		it("should truncate decimals correctly", () => {
-			expect(providerUtils.limitDecimals(12.3456789, 4)).toBe(12.3456);
-			expect(providerUtils.limitDecimals(12.3456789, 2)).toBe(12.34);
+	describe("validateAndRoundCoordinates", () => {
+		it.each([
+			{ lat: -90, lon: -180 },
+			{ lat: 90, lon: 180 },
+			{ lat: 0, lon: 0 }
+		])("should accept coordinates at valid boundaries: $lat, $lon", (config) => {
+			const expected = { ...config };
+			providerUtils.validateAndRoundCoordinates(config);
+			expect(config).toEqual(expected);
+		});
+
+		it.each([null, undefined, Number.NaN, Infinity, -Infinity, "12", true])("should reject invalid coordinate values: %s", (value) => {
+			const invalidLatitude = { lat: value, lon: 12.34567 };
+			const invalidLongitude = { lat: 12.34567, lon: value };
+			expect(() => providerUtils.validateAndRoundCoordinates(invalidLatitude)).toThrow("Latitude must be a number");
+			expect(() => providerUtils.validateAndRoundCoordinates(invalidLongitude)).toThrow("Latitude must be a number");
+			expect(invalidLatitude.lon).toBe(12.34567);
+			expect(invalidLongitude.lat).toBe(12.34567);
+		});
+
+		it.each([
+			{ lat: -90.00001, lon: 0 },
+			{ lat: 90.00001, lon: 0 },
+			{ lat: 0, lon: -180.00001 },
+			{ lat: 0, lon: 180.00001 }
+		])("should reject coordinates outside valid boundaries: $lat, $lon", (config) => {
+			const expected = { ...config };
+			expect(() => providerUtils.validateAndRoundCoordinates(config)).toThrow("Latitude must be a number");
+			expect(config).toEqual(expected);
+		});
+
+		it("should round decimals correctly", () => {
+			const config = { lat: 12.3456789, lon: -12.3456789 };
+			providerUtils.validateAndRoundCoordinates(config);
+			expect(config).toEqual({ lat: 12.3457, lon: -12.3457 });
+
+			providerUtils.validateAndRoundCoordinates(config, 2);
+			expect(config).toEqual({ lat: 12.35, lon: -12.35 });
 		});
 
 		it("should handle values with fewer decimals than limit", () => {
-			expect(providerUtils.limitDecimals(12.34, 6)).toBe(12.34);
-			expect(providerUtils.limitDecimals(12, 4)).toBe(12);
+			const config = { lat: 12.34, lon: 0.29 };
+			providerUtils.validateAndRoundCoordinates(config, 6);
+			expect(config).toEqual({ lat: 12.34, lon: 0.29 });
+
+			config.lat = 12;
+			providerUtils.validateAndRoundCoordinates(config, 2);
+			expect(config).toEqual({ lat: 12, lon: 0.29 });
 		});
 
-		it("should handle negative values", () => {
-			expect(providerUtils.limitDecimals(-12.3456789, 2)).toBe(-12.34);
+		it("should round up across an integer boundary", () => {
+			const config = { lat: 12.9999, lon: 12.9999 };
+			providerUtils.validateAndRoundCoordinates(config, 2);
+			expect(config).toEqual({ lat: 13, lon: 13 });
+
+			config.lat = 12.9999;
+			providerUtils.validateAndRoundCoordinates(config, 0);
+			expect(config.lat).toBe(13);
 		});
 
-		it("should truncate not round", () => {
-			expect(providerUtils.limitDecimals(12.9999, 2)).toBe(12.99);
-			expect(providerUtils.limitDecimals(12.9999, 0)).toBe(12);
+		it("should handle values written in exponential notation", () => {
+			const config = { lat: 1.23456e-7, lon: -1.23456e-7 };
+			providerUtils.validateAndRoundCoordinates(config, 8);
+			expect(config).toEqual({ lat: 1.2e-7, lon: -1.2e-7 });
+
+			providerUtils.validateAndRoundCoordinates(config, 4);
+			expect(config).toEqual({ lat: 0, lon: -0 });
 		});
 	});
 

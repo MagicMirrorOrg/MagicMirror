@@ -46,23 +46,6 @@ const applyTimezoneOffset = (date, offsetMinutes) => {
 };
 
 /**
- * Limit decimal places for coordinates (truncate, not round)
- * @param {number} value - The coordinate value
- * @param {number} decimals - Maximum number of decimal places
- * @returns {number} Value with limited decimal places
- */
-const limitDecimals = (value, decimals) => {
-	const str = value.toString();
-	if (str.includes(".")) {
-		const parts = str.split(".");
-		if (parts[1].length > decimals) {
-			return parseFloat(`${parts[0]}.${parts[1].substring(0, decimals)}`);
-		}
-	}
-	return value;
-};
-
-/**
  * Get sunrise and sunset times for a given date and location
  * @param {Date} date - The date to calculate for
  * @param {number} lat - Latitude
@@ -160,30 +143,30 @@ const cardinalToDegrees = (direction) => {
 };
 
 /**
- * Validate and limit coordinate precision
- * @param {object} config - Configuration object with lat/lon properties
- * @param {number} maxDecimals - Maximum decimal places to preserve
- * @throws {Error} If coordinates are missing or invalid
+ * Validate and round coordinates in the configuration object
+ * @param {object} config - Configuration object with lat/lon properties, updated in place
+ * @param {number} [maxDecimals] - Maximum decimal places
+ * @throws {Error} If coordinates are not finite numbers or are outside valid ranges
  */
-const validateCoordinates = (config, maxDecimals = 4) => {
-	if (config.lat == null || config.lon == null
-	  || !Number.isFinite(config.lat) || !Number.isFinite(config.lon)) {
-		throw new Error("Latitude and longitude are required");
+const validateAndRoundCoordinates = (config, maxDecimals = 4) => {
+	if (!Number.isFinite(config.lat) || !Number.isFinite(config.lon)
+	  || config.lat < -90 || config.lat > 90 || config.lon < -180 || config.lon > 180) {
+		throw new Error("Latitude must be a number between -90 and 90 and longitude between -180 and 180");
 	}
 
-	config.lat = limitDecimals(config.lat, maxDecimals);
-	config.lon = limitDecimals(config.lon, maxDecimals);
+	// toFixed returns a string; keep coordinates as numbers.
+	config.lat = Number(config.lat.toFixed(maxDecimals));
+	config.lon = Number(config.lon.toFixed(maxDecimals));
 };
 
 export {
 	convertWeatherType,
 	applyTimezoneOffset,
-	limitDecimals,
 	getSunTimes,
 	isDayTime,
 	formatTimezoneOffset,
 	getDateString,
 	convertKmhToMs,
 	cardinalToDegrees,
-	validateCoordinates
+	validateAndRoundCoordinates
 };
