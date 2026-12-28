@@ -198,6 +198,36 @@ describe("YrProvider", () => {
 		});
 	});
 
+	it.each([
+		["current", { sunrise: null, sunset: null, weatherType: "night-cloudy" }],
+		["forecast", { sunrise: null, sunset: null, weatherType: "day-cloudy" }],
+		["hourly", { weatherType: "night-cloudy" }]
+	])("should handle polar night in %s mode", async (type, expected) => {
+		// cspell:ignore Tromsø partlycloudy polartwilight
+		// In Tromsø, MET Norway reports null sun times and polar twilight symbols in December.
+		const time = "2026-12-28T11:00:00Z";
+		vi.setSystemTime(new Date(time));
+		const data = {
+			instant: { details: { air_temperature: -3 } },
+			next_1_hours: { summary: { symbol_code: "partlycloudy_polartwilight" } }
+		};
+		server.use(
+			http.get(({ request }) => request.url.includes("/sunrise/"), () => HttpResponse.json({
+				properties: { sunrise: { time: null }, sunset: { time: null } }
+			})),
+			http.get(YR_FORECAST_URL, () => HttpResponse.json({ properties: { timeseries: [{ time, data }] } }))
+		);
+
+		const provider = new YrProvider({ lat: 69.6492, lon: 18.9553, type });
+		const dataPromise = new Promise((resolve, reject) => provider.setCallbacks(resolve, reject));
+		await provider.initialize();
+		provider.start();
+		const result = await dataPromise;
+		provider.stop();
+
+		expect(type === "current" ? result : result[0]).toMatchObject(expected);
+	});
+
 	describe("Forecast Parsing", () => {
 		it("should parse daily forecast data", async () => {
 			const provider = new YrProvider({
