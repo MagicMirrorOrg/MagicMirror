@@ -264,6 +264,28 @@ describe("YrProvider", () => {
 			expect(hour).toHaveProperty("precipitationAmount");
 			expect(hour).toHaveProperty("weatherType");
 		});
+
+		it("should use night icons for the hours after midnight", async () => {
+			const provider = new YrProvider({
+				lat: 59.91,
+				lon: 10.72,
+				type: "hourly"
+			});
+
+			const dataPromise = new Promise((resolve) => {
+				provider.setCallbacks(resolve, vi.fn());
+			});
+
+			await provider.initialize();
+			provider.start();
+
+			const result = await dataPromise;
+			const weatherTypeAt = (time) => result.find((hour) => hour.date.getTime() === Date.parse(time)).weatherType;
+
+			// Both hours are after today, the only day with sunrise data
+			expect(weatherTypeAt("2026-02-08T02:00:00Z")).toBe("night-cloudy");
+			expect(weatherTypeAt("2026-02-08T09:00:00Z")).toBe("day-cloudy");
+		});
 	});
 
 	describe("Error Handling", () => {
