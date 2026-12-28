@@ -356,6 +356,7 @@ class OpenMeteoProvider extends WeatherProvider {
 			86: "snow-showers-heavy",
 			95: "thunderstorm",
 			96: "thunderstorm-slight-hail",
+			97: "thunderstorm",
 			99: "thunderstorm-heavy-hail"
 		};
 

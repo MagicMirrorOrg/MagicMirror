@@ -266,6 +266,7 @@ describe("OpenMeteoProvider", () => {
 			[82, "day-rain", "night-rain"], // violent rain showers
 			[95, "day-thunderstorm", "night-thunderstorm"], // thunderstorm
 			[96, "day-sleet-storm", "night-sleet-storm"], // thunderstorm with slight hail
+			[97, "day-thunderstorm", "night-thunderstorm"], // heavy thunderstorm
 			[99, "day-sleet-storm", "night-sleet-storm"] // thunderstorm with heavy hail
 		])("should show weather code %i as %s by day and %s by night", async (weathercode, dayIcon, nightIcon) => {
 			const provider = new OpenMeteoProvider({ lat: 48.14, lon: 11.58, type: "current" });
