@@ -347,12 +347,9 @@ class WeatherAPIProvider extends WeatherProvider {
 				: null;
 
 			// A daily epoch at midnight UTC falls on the previous day west of UTC.
-			weather.date = new Date(`${forecastDay.date}T00:00:00`);
-			// Invalid dates can roll into the next month without producing NaN.
-			const dayOfMonth = Number(String(forecastDay.date).split("-")[2]);
-			if (forecastDay.date_epoch && weather.date.getDate() !== dayOfMonth) {
-				weather.date = new Date(forecastDay.date_epoch * 1000);
-			}
+			weather.date = forecastDay.date
+				? new Date(`${forecastDay.date}T00:00:00`)
+				: new Date(forecastDay.date_epoch * 1000);
 			weather.minTemperature = this.#toNumber(forecastDay.day?.mintemp_c);
 			weather.maxTemperature = this.#toNumber(forecastDay.day?.maxtemp_c);
 			weather.weatherType = this.#convertWeatherType(forecastDay.day?.condition?.code, true);

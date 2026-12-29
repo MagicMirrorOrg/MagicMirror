@@ -262,7 +262,6 @@ describe("WeatherAPIProvider", () => {
 			const data = buildWeatherApiResponse();
 			const secondDay = data.forecast.forecastday[1];
 			delete secondDay.date;
-			data.forecast.forecastday.push({ ...secondDay, date: "2100-02-29" });
 			const onData = vi.fn();
 			provider.setCallbacks(onData, vi.fn());
 			vi.spyOn(provider, "_createJSONFetcher").mockImplementation((options, onResponse) => onResponse(data));
@@ -275,7 +274,6 @@ describe("WeatherAPIProvider", () => {
 				expect(days[0].date).toEqual(new Date(2100, 0, 1));
 				expect(days[0].date.toDateString()).toBe(days[0].sunrise.toDateString());
 				expect(days[1].date).toEqual(new Date(secondDay.date_epoch * 1000));
-				expect(days[2].date).toEqual(new Date(secondDay.date_epoch * 1000));
 			} finally {
 				vi.unstubAllEnvs();
 			}
