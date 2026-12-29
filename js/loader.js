@@ -24,12 +24,7 @@ const getEnvVarsFromConfig = () => {
  * @returns {object} with key: values as assembled in js/server_functions.mjs
  */
 const getEnvVars = async () => {
-	// In test mode, skip server fetch and use config values directly
-	if (typeof process !== "undefined" && process.env && process.env.mmTestMode === "true") {
-		return getEnvVarsFromConfig();
-	}
-
-	// In production, fetch env vars from server
+	// fetch env vars from server, for tests too!
 	try {
 		const res = await fetch(new URL("env", `${location.origin}${globalThis.config.basePath}`));
 		return JSON.parse(await res.text());
@@ -102,11 +97,11 @@ const getModuleData = async () => {
 
 		if (globalThis.defaultModules.indexOf(moduleName) !== -1) {
 			const defaultModuleFolder = `${envVars.defaultModulesDir}/${module}`;
-			if (window.name !== "jsdom") {
+			if (window.mmTestMode !== "true") {
 				moduleFolder = defaultModuleFolder;
 			} else {
 				// running in test mode, allow defaultModules placed under moduleDir for testing
-				if (envVars.modulesDir === "modules") {
+				if (envVars.modulesDir === "modules" || envVars.modulesDir === "tests/mocks") {
 					moduleFolder = defaultModuleFolder;
 				}
 			}

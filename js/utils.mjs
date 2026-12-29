@@ -121,6 +121,19 @@ const checkDeprecatedOptions = (userConfig) => {
 };
 
 /**
+ * Sets environment variables in the configObj
+ * @param {object} configObj The configuration
+ */
+const setEnvVarsInConfig = (configObj) => {
+	if (process.env.MM_MODULES_DIR) {
+		configObj.foreignModulesDir = process.env.MM_MODULES_DIR.replace(`${global.root_path}/`, "");
+	}
+	if (process.env.MM_CUSTOMCSS_FILE) {
+		configObj.customCss = process.env.MM_CUSTOMCSS_FILE.replace(`${global.root_path}/`, "");
+	}
+};
+
+/**
  * Loads the config file, merges it with the defaults, and validates the module structure.
  * @returns {{ fullConf: object, redactedConf: object }} The full and redacted configurations.
  */
@@ -184,6 +197,9 @@ const loadConfig = () => {
 		if (Object.keys(userConfig ?? {}).length === 0) {
 			Log.error("WARNING! Config file appears empty, maybe missing module.exports last line?");
 		}
+
+		setEnvVarsInConfig(configObj.fullConf);
+		setEnvVarsInConfig(configObj.redactedConf);
 
 		configObj.fullConf.modulePositions = getModulePositions();
 		configObj.redactedConf.modulePositions = configObj.fullConf.modulePositions;

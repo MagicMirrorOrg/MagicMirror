@@ -330,11 +330,13 @@ describe("Newsfeed secret URLs", () => {
 describe("Newsfeed module located in config directory", () => {
 	beforeAll(() => {
 		fs.cpSync(`${global.root_path}/${global.defaultModulesDir}/newsfeed`, `${global.root_path}/config/newsfeed`, { recursive: true });
+		fs.renameSync(`${global.root_path}/${global.defaultModulesDir}/newsfeed`, `${global.root_path}/${global.defaultModulesDir}/newsfeed1`);
 		process.env.MM_MODULES_DIR = "config";
 	});
 
 	afterAll(async () => {
 		await helpers.stopApplication();
+		fs.renameSync(`${global.root_path}/${global.defaultModulesDir}/newsfeed1`, `${global.root_path}/${global.defaultModulesDir}/newsfeed`);
 	});
 
 	runTests();

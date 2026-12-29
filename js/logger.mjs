@@ -3,13 +3,13 @@ const isNode = typeof window === "undefined";
 
 /**
  * Creates the logger object. Logging is disabled when running in test mode
- * (Node.js) or inside jsdom (browser).
+ * (Node.js) or (browser).
  * @returns {object} The logger object with log level methods.
  */
 const makeLogger = () => {
 	const enableLog = isNode
 		? process.env.mmTestMode !== "true"
-		: window.name !== "jsdom";
+		: window.mmTestMode !== "true";
 
 	let logLevel;
 
