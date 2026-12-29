@@ -7,7 +7,7 @@
 	"DAYAFTERTOMORROW": "Demà passat",
 	"RUNNING": "Acaba en",
 	"EMPTY": "No hi ha esdeveniments programats.",
-	"WEEK": "Setmana",
+	"WEEK": "Setmana {weekNumber}",
 
 	"N": "N",
 	"NNE": "NNE",
