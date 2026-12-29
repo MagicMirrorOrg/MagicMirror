@@ -64,6 +64,16 @@ describe("WeatherObject", () => {
 		expect(current.feelsLike()).toBeCloseTo(11.741);
 	});
 
+	it.each([[0, "N"], [220, "SW"], [350, "N"]])("should convert the wind direction %s to %s", (windFromDirection, expected) => {
+		const current = Object.assign(new WeatherObject(), { windFromDirection });
+		expect(current.cardinalWindDirection()).toBe(expected);
+	});
+
+	it.each([null, undefined])("should not return a cardinal direction for the wind direction %s", (windFromDirection) => {
+		const current = Object.assign(new WeatherObject(), { windFromDirection });
+		expect(current.cardinalWindDirection()).toBeNull();
+	});
+
 	afterAll(() => {
 		moment.tz.setDefault(originalTimeZone);
 	});

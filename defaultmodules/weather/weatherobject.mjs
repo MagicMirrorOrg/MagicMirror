@@ -30,9 +30,13 @@ class WeatherObject {
 
 	/**
 	 * Converts the wind direction angle to a cardinal direction.
-	 * @returns {string} The cardinal or intercardinal wind direction.
+	 * @returns {string|null} The cardinal or intercardinal wind direction, or null if the direction is unknown.
 	 */
 	cardinalWindDirection () {
+		// e.g. calm or variable wind
+		if (this.windFromDirection === null || this.windFromDirection === undefined) {
+			return null;
+		}
 		if (this.windFromDirection > 11.25 && this.windFromDirection <= 33.75) {
 			return "NNE";
 		} else if (this.windFromDirection > 33.75 && this.windFromDirection <= 56.25) {

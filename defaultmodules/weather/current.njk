@@ -11,7 +11,7 @@
       <span class="wi wi-strong-wind dimmed"></span>
       <span>
         {{ current.windSpeed | unit("wind") | round }}
-        {% if config.showWindDirection %}
+        {% if config.showWindDirection and current.cardinalWindDirection() %}
           <sup>
             {% if config.showWindDirectionAsArrow %}
               <i class="fas fa-long-arrow-alt-down" style="transform:rotate({{ current.windFromDirection }}deg)"></i>

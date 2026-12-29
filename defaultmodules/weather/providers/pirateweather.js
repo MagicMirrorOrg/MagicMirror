@@ -125,7 +125,7 @@ class PirateweatherProvider extends WeatherProvider {
 			temperature: parseFloat(data.currently.temperature),
 			feelsLikeTemp: data.currently.apparentTemperature != null ? parseFloat(data.currently.apparentTemperature) : null,
 			windSpeed: data.currently.windSpeed != null ? parseFloat(data.currently.windSpeed) : null,
-			windFromDirection: data.currently.windBearing || null,
+			windFromDirection: data.currently.windBearing ?? null,
 			weatherType: this.#convertWeatherType(data.currently.icon),
 			sunrise: null,
 			sunset: null
@@ -210,7 +210,7 @@ class PirateweatherProvider extends WeatherProvider {
 				feelsLikeTemp: forecast.apparentTemperature !== undefined ? parseFloat(forecast.apparentTemperature) : null,
 				weatherType: this.#convertWeatherType(forecast.icon),
 				windSpeed: forecast.windSpeed !== undefined ? parseFloat(forecast.windSpeed) : null,
-				windFromDirection: forecast.windBearing || null,
+				windFromDirection: forecast.windBearing ?? null,
 				precipitationProbability: forecast.precipProbability ? parseFloat(forecast.precipProbability) * 100 : null,
 				snow: 0,
 				rain: 0,

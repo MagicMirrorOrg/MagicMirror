@@ -38,6 +38,21 @@ describe("WeatherbitProvider", () => {
 		WeatherbitProvider = module.default || module;
 	});
 
+	it.each([
+		["current", { data: [{ ...currentData.data[0], wind_dir: 0 }] }],
+		["hourly", { data: [{ ...forecastData.data[0], wind_dir: 0 }] }]
+	])("should preserve a north wind (0 degrees) in the %s weather", (type, data) => {
+		const provider = new WeatherbitProvider({ apiKey: "test-key", lat: 40.71, lon: -74.0, type });
+		const onData = vi.fn();
+		provider.setCallbacks(onData, vi.fn());
+		vi.spyOn(provider, "_createJSONFetcher").mockImplementation((options, onResponse) => onResponse(data));
+
+		provider.initialize();
+
+		const [weather] = onData.mock.calls[0];
+		expect((Array.isArray(weather) ? weather[0] : weather).windFromDirection).toBe(0);
+	});
+
 	describe("Constructor & Configuration", () => {
 		it("should set config values from params", () => {
 			const provider = new WeatherbitProvider({
