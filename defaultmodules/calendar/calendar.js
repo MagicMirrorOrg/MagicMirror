@@ -532,7 +532,9 @@ Module.register("calendar", {
 	 */
 	createEventList (limitNumberOfEntries) {
 		const now = moment();
-		const future = now.clone().startOf("day").add(this.config.maximumNumberOfDays, "days");
+		const rangeStart = now.clone().startOf("day");
+		const future = rangeStart.clone().add(this.config.maximumNumberOfDays, "days");
+		const rangeEnd = limitNumberOfEntries && this.config.limitDays > 0 ? rangeStart.clone().add(this.config.limitDays, "days") : null;
 
 		let events = [];
 
@@ -541,7 +543,11 @@ Module.register("calendar", {
 			const remainingEntries = this.maximumEntriesForId(calendarId);
 			const maxPastDaysCompare = now.clone().subtract(this.maximumPastDaysForId(calendarId), "days");
 			const calendarEvents = [];
-			const addEvent = (event) => {
+			const addEvent = (event, start, end) => {
+				// Apply the day range to each displayed entry before it takes a slot in this calendar.
+				if (rangeEnd && (!start.isSameOrAfter(rangeStart) || !start.isBefore(rangeEnd) || !end.isAfter(now))) {
+					return;
+				}
 				// The entries of split events are compared one by one, because the list holds no whole multi-day events then
 				if (limitNumberOfEntries && this.config.hideDuplicates && (this.listContainsEvent(events, event) || this.listContainsEvent(calendarEvents, event))) {
 					return;
@@ -581,7 +587,6 @@ Module.register("calendar", {
 				const endsAtMidnight = !eventEndDateMoment.isAfter(eventEndDay);
 				const dayCount = eventEndDay.diff(eventStartDay, "days") + (endsAtMidnight ? 0 : 1);
 				if (this.config.sliceMultiDayEvents && dayCount > 1) {
-					const splitEvents = [];
 					// Each slice covers one day: it starts at the event start (first slice) or midnight,
 					// and ends at the event end (last slice) or one millisecond before the next midnight.
 					let sliceStart = eventStartDateMoment.clone();
@@ -590,24 +595,20 @@ Module.register("calendar", {
 						const isLastSlice = dayNumber === dayCount;
 						const nextMidnight = sliceStart.clone().startOf("day").add(1, "day");
 
+						const sliceEnd = isLastSlice ? eventEndDateMoment : nextMidnight.clone().subtract(1, "millisecond");
 						const slice = JSON.parse(JSON.stringify(event)); // clone object
 						slice.startDate = sliceStart.format("x");
-						slice.endDate = isLastSlice ? event.endDate : nextMidnight.clone().subtract(1, "millisecond").format("x");
+						slice.endDate = isLastSlice ? event.endDate : sliceEnd.format("x");
 						slice.title = `${event.title} (${dayNumber}/${dayCount})`;
 						slice.displayTitle = `${event.displayTitle} (${dayNumber}/${dayCount})`;
 						this.setRelativeDayFlags(slice, sliceStart, now);
-						splitEvents.push(slice);
-
+						if (sliceEnd.isAfter(now) && sliceEnd.isSameOrBefore(future)) {
+							addEvent(slice, sliceStart, sliceEnd);
+						}
 						sliceStart = nextMidnight;
 					}
-
-					for (const splitEvent of splitEvents) {
-						if (this.timestampToMoment(splitEvent.endDate).isAfter(now) && this.timestampToMoment(splitEvent.endDate).isSameOrBefore(future)) {
-							addEvent(splitEvent);
-						}
-					}
 				} else {
-					addEvent(event);
+					addEvent(event, eventStartDateMoment, eventEndDateMoment);
 				}
 			}
 			if (limitNumberOfEntries) {
@@ -631,21 +632,6 @@ Module.register("calendar", {
 			return events;
 		}
 
-		/*
-		 * Keep unfinished events whose start falls within the configured number
-		 * of calendar days, counting today as the first day.
-		 */
-		if (this.config.limitDays > 0 && events.length > 0) {
-			const rangeStart = now.clone().startOf("day");
-			const rangeEnd = rangeStart.clone().add(this.config.limitDays, "days");
-			events = events.filter((event) => {
-				const eventStart = this.timestampToMoment(event.startDate);
-				const eventEnd = this.timestampToMoment(event.endDate);
-				const startsWithinRange = eventStart.isSameOrAfter(rangeStart) && eventStart.isBefore(rangeEnd);
-				const isUnfinished = eventEnd.isAfter(now);
-				return startsWithinRange && isUnfinished;
-			});
-		}
 		Log.info(`[calendar] slicing events total maxCount=${this.config.maximumEntries}`);
 		return events.slice(0, this.config.maximumEntries);
 	},

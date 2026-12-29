@@ -70,6 +70,30 @@ describe("calendar date limiting", () => {
 		expect(titles(calendar.createEventList(true))).toEqual(["first today"]);
 	});
 
+	it("does not spend a calendar's only slot on an overnight event outside the day range", () => {
+		const events = [event("overnight", -1, 23, 10), event("today", 0)];
+		const calendar = loadCalendar({ limitDays: 1, maximumEntries: 1 }, events);
+
+		expect(titles(calendar.createEventList(true))).toEqual(["today"]);
+		expect(titles(calendar.createEventList(false))).toEqual(["overnight", "today"]);
+	});
+
+	it("limits eligible entries in each calendar before combining them", () => {
+		const calendar = loadCalendar({
+			limitDays: 1,
+			calendars: [{ url: CALENDAR_URL, maximumEntries: 1, pastDaysCount: 1 }, { url: "fixture://second" }]
+		}, [event("finished", 0, 6), event("later", 0, 11), event("first", 0, 9)]);
+		calendar.calendarData["0:1"] = { events: [event("second", 0, 10)] };
+
+		expect(titles(calendar.createEventList(true))).toEqual(["first", "second"]);
+	});
+
+	it("applies the day range to each slice of an overnight event", () => {
+		const calendar = loadCalendar({ limitDays: 1, maximumEntries: 1, sliceMultiDayEvents: true }, [event("overnight", -1, 23, 10), event("today", 0, 11)]);
+
+		expect(titles(calendar.createEventList(true))).toEqual(["overnight (2/2)"]);
+	});
+
 	it("preserves the unlimited-days path", () => {
 		const events = [event("tomorrow", 1), event("later today", 0, 16)];
 		const calendar = loadCalendar({ limitDays: 0 }, events);
