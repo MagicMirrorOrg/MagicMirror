@@ -257,6 +257,28 @@ describe("WeatherAPIProvider", () => {
 			expect(result[0].sunset).toBeInstanceOf(Date);
 		});
 
+		it("keeps the local forecast date when the response also includes a UTC epoch", () => {
+			const provider = new WeatherAPIProvider({ apiKey: "test-key", type: "forecast" });
+			const data = buildWeatherApiResponse();
+			const secondDay = data.forecast.forecastday[1];
+			delete secondDay.date;
+			const onData = vi.fn();
+			provider.setCallbacks(onData, vi.fn());
+			vi.spyOn(provider, "_createJSONFetcher").mockImplementation((options, onResponse) => onResponse(data));
+
+			vi.stubEnv("TZ", "America/Toronto");
+			try {
+				provider.initialize();
+
+				const [days] = onData.mock.calls[0];
+				expect(days[0].date).toEqual(new Date(2100, 0, 1));
+				expect(days[0].date.toDateString()).toBe(days[0].sunrise.toDateString());
+				expect(days[1].date).toEqual(new Date(secondDay.date_epoch * 1000));
+			} finally {
+				vi.unstubAllEnvs();
+			}
+		});
+
 		it("should limit daily forecast entries using maxNumberOfDays instead of maxEntries", async () => {
 			const baseResponse = buildWeatherApiResponse();
 			const sevenDayResponse = {

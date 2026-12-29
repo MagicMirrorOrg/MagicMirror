@@ -335,10 +335,6 @@ class WeatherAPIProvider extends WeatherProvider {
 
 		for (const forecastDay of forecastDays) {
 			const weather = {};
-			const dayDate = forecastDay.date_epoch
-				? new Date(forecastDay.date_epoch * 1000)
-				: new Date(`${forecastDay.date}T00:00:00`);
-
 			const precipitationProbability = this.#maxPrecipitationProbability(
 				forecastDay.day?.daily_chance_of_rain,
 				forecastDay.day?.daily_chance_of_snow
@@ -350,7 +346,10 @@ class WeatherAPIProvider extends WeatherProvider {
 				}, 0) / forecastDay.hour.length
 				: null;
 
-			weather.date = dayDate;
+			// A daily epoch at midnight UTC falls on the previous day west of UTC.
+			weather.date = forecastDay.date
+				? new Date(`${forecastDay.date}T00:00:00`)
+				: new Date(forecastDay.date_epoch * 1000);
 			weather.minTemperature = this.#toNumber(forecastDay.day?.mintemp_c);
 			weather.maxTemperature = this.#toNumber(forecastDay.day?.maxtemp_c);
 			weather.weatherType = this.#convertWeatherType(forecastDay.day?.condition?.code, true);
