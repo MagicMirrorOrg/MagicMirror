@@ -161,9 +161,9 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 			if (now >= forecastTime && now < oneHourLater) {
 				const current = {
 					date: forecastTime,
-					temperature: hour.screenTemperature || null,
-					minTemperature: hour.minScreenAirTemp || null,
-					maxTemperature: hour.maxScreenAirTemp || null,
+					temperature: hour.screenTemperature ?? null,
+					minTemperature: hour.minScreenAirTemp ?? null,
+					maxTemperature: hour.maxScreenAirTemp ?? null,
 					windSpeed: hour.windSpeed10m || null,
 					windFromDirection: hour.windDirectionFrom10m || null,
 					weatherType: this.#convertWeatherType(hour.significantWeatherCode),
@@ -190,7 +190,7 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		const firstHour = timeSeries[0];
 		const current = {
 			date: new Date(firstHour.time),
-			temperature: firstHour.screenTemperature || null,
+			temperature: firstHour.screenTemperature ?? null,
 			windSpeed: firstHour.windSpeed10m || null,
 			windFromDirection: firstHour.windDirectionFrom10m || null,
 			weatherType: this.#convertWeatherType(firstHour.significantWeatherCode),
@@ -230,9 +230,9 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 			if (forecastDate >= today) {
 				days.push({
 					date: new Date(day.time),
-					minTemperature: day.nightMinScreenTemperature || null,
-					maxTemperature: day.dayMaxScreenTemperature || null,
-					temperature: day.dayMaxScreenTemperature || null,
+					minTemperature: day.nightMinScreenTemperature ?? null,
+					maxTemperature: day.dayMaxScreenTemperature ?? null,
+					temperature: day.dayMaxScreenTemperature ?? null,
 					windSpeed: day.midday10MWindSpeed || null,
 					windFromDirection: day.midday10MWindDirection || null,
 					weatherType: this.#convertWeatherType(day.daySignificantWeatherCode),
