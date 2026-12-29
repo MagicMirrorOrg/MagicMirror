@@ -126,12 +126,6 @@ const CalendarFetcherUtils = {
 			const title = CalendarFetcherUtils.getTitleFromEvent(event);
 			Log.debug(`title: ${title}`);
 
-			// Return quickly if event should be excluded.
-			const { excluded, until: eventFilterUntil } = CalendarFetcherUtils.shouldEventBeExcluded(config, title);
-			if (excluded) {
-				return;
-			}
-
 			Log.debug(`Event: ${title} | start: ${event.start} | end: ${event.end} | recurring: ${!!event.rrule}`);
 
 			const location = CalendarFetcherUtils.unwrapParameterValue(event.location) || false;
@@ -154,7 +148,11 @@ const CalendarFetcherUtils = {
 					continue;
 				}
 
-				if (CalendarFetcherUtils.timeFilterApplies(now, endMoment, eventFilterUntil)) {
+				const instanceTitle = CalendarFetcherUtils.getTitleFromEvent(instanceEvent);
+
+				// Checked per instance, because a single occurrence can have its own title.
+				const { excluded, until: eventFilterUntil } = CalendarFetcherUtils.shouldEventBeExcluded(config, instanceTitle);
+				if (excluded || CalendarFetcherUtils.timeFilterApplies(now, endMoment, eventFilterUntil)) {
 					continue;
 				}
 
@@ -162,8 +160,6 @@ const CalendarFetcherUtils = {
 				if (CalendarFetcherUtils.isDeclinedBy(instanceEvent, config.hideEventsDeclinedBy)) {
 					continue;
 				}
-
-				const instanceTitle = CalendarFetcherUtils.getTitleFromEvent(instanceEvent);
 
 				Log.debug(`saving event: ${instanceTitle}, start: ${startMoment.toDate()}, end: ${endMoment.toDate()}`);
 				newEvents.push({

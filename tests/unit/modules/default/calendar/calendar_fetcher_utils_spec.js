@@ -546,6 +546,44 @@ END:VCALENDAR`);
 		});
 	});
 
+	describe("filterEvents with excludedEvents and a renamed occurrence", () => {
+		// A daily series starting tomorrow; the second occurrence has its own title.
+		const tomorrow = moment().add(1, "days").startOf("day").add(10, "hours");
+		const fmt = (m) => m.clone().utc().format("YYYYMMDDTHHmmss[Z]");
+		const ics = [
+			"BEGIN:VCALENDAR",
+			"BEGIN:VEVENT",
+			`DTSTART:${fmt(tomorrow)}`,
+			`DTEND:${fmt(tomorrow.clone().add(1, "hours"))}`,
+			"RRULE:FREQ=DAILY;COUNT=3",
+			"UID:renamed-occurrence@test",
+			"SUMMARY:Work shift",
+			"END:VEVENT",
+			"BEGIN:VEVENT",
+			`DTSTART:${fmt(tomorrow.clone().add(1, "days"))}`,
+			`DTEND:${fmt(tomorrow.clone().add(1, "days").add(1, "hours"))}`,
+			`RECURRENCE-ID:${fmt(tomorrow.clone().add(1, "days"))}`,
+			"UID:renamed-occurrence@test",
+			"SUMMARY:Dentist",
+			"END:VEVENT",
+			"END:VCALENDAR"
+		].join("\r\n");
+		const getTitles = (excludedEvents) => CalendarFetcherUtils.filterEvents(parseICS(ics), { ...defaultConfig, excludedEvents }).map((event) => event.title);
+
+		it("should exclude only the occurrence whose own title matches", () => {
+			expect(getTitles(["Dentist"])).toEqual(["Work shift", "Work shift"]);
+		});
+
+		it("should keep a renamed occurrence of an excluded series", () => {
+			expect(getTitles(["Work shift"])).toEqual(["Dentist"]);
+		});
+
+		it("should apply 'until' to the title of the occurrence", () => {
+			expect(getTitles([{ filterBy: "Dentist", until: "1 hour" }])).toEqual(["Work shift", "Work shift"]);
+			expect(getTitles([{ filterBy: "Work shift", until: "1 hour" }])).toEqual(["Dentist"]);
+		});
+	});
+
 	describe("unwrapParameterValue", () => {
 		it("should return the val of a ParameterValue object", () => {
 			expect(CalendarFetcherUtils.unwrapParameterValue({ val: "Text", params: { LANGUAGE: "de" } })).toBe("Text");
