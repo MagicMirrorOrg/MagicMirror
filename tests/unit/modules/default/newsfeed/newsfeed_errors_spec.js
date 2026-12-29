@@ -10,6 +10,7 @@ describe("newsfeed fetch errors", () => {
 			})
 		};
 		global.moment = () => ({ fromNow: () => "now" });
+		global.Log = { debug: vi.fn() };
 
 		await import("../../../../../defaultmodules/newsfeed/newsfeed.js");
 
@@ -28,6 +29,7 @@ describe("newsfeed fetch errors", () => {
 	afterEach(() => {
 		delete global.Module;
 		delete global.moment;
+		delete global.Log;
 	});
 
 	const receiveItems = () => newsfeed.socketNotificationReceived("NEWS_ITEMS", {
@@ -68,6 +70,16 @@ describe("newsfeed fetch errors", () => {
 		newsfeed.socketNotificationReceived("NEWS_ITEMS", { "1:0": [{ title: "Other", pubdate: "2026-01-01T12:00:00.000Z", hash: "hash-2" }] });
 
 		expect(newsfeed.getTemplateData()).toEqual({ error: "MODULE_ERROR_CLIENT_ERROR" });
+	});
+
+	it("should show the first headline after ARTICLE_PREVIOUS on an empty feed", () => {
+		newsfeed.resetDescrOrFullArticleAndTimer = vi.fn();
+		newsfeed.socketNotificationReceived("NEWS_ITEMS", { "0:0": [] });
+		newsfeed.notificationReceived("ARTICLE_PREVIOUS");
+
+		receiveItems();
+
+		expect(newsfeed.getTemplateData()).toMatchObject({ loaded: true, title: "Headline" });
 	});
 
 	it("updates the display when its first items arrive after another module's items", () => {

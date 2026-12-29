@@ -416,7 +416,7 @@ Module.register("newsfeed", {
 		} else if (notification === "ARTICLE_PREVIOUS") {
 			this.activeItem--;
 			if (this.activeItem < 0) {
-				this.activeItem = this.newsItems.length - 1;
+				this.activeItem = Math.max(0, this.newsItems.length - 1);
 			}
 			this.resetDescrOrFullArticleAndTimer();
 			Log.debug(`[newsfeed] going from article #${before} to #${this.activeItem} (of ${this.newsItems.length})`);
