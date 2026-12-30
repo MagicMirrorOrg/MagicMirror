@@ -331,7 +331,7 @@ class WeatherGovProvider extends WeatherProvider {
 		for (const forecast of forecasts) {
 			const forecastDate = new Date(forecast.startTime);
 			const dateStr = this.#getLocalDay(forecast.startTime, forecastDate);
-			const precipitationProbability = forecast.probabilityOfPrecipitation?.value ?? 0;
+			const precipitationProbability = forecast.probabilityOfPrecipitation?.value ?? null;
 
 			if (date !== dateStr) {
 				// New day
@@ -356,7 +356,10 @@ class WeatherGovProvider extends WeatherProvider {
 				weather.weatherType = this.#convertWeatherType(forecast.shortForecast, forecast.isDaytime) ?? weather.weatherType;
 			}
 
-			weather.precipitationProbability = Math.max(weather.precipitationProbability, precipitationProbability);
+			// A missing probability is not the same as 0%, so it stays null when no period of the day has one
+			if (precipitationProbability !== null) {
+				weather.precipitationProbability = Math.max(weather.precipitationProbability, precipitationProbability);
+			}
 
 			minTemp.push(forecast.temperature);
 			maxTemp.push(forecast.temperature);

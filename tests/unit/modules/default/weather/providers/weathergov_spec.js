@@ -311,18 +311,21 @@ describe("WeatherGovProvider", () => {
 			expect(result.map((day) => day.precipitationProbability)).toEqual([71, 0, 3, 0, 18, 50, 27]);
 		});
 
-		it("should treat a missing precipitation probability as 0", async () => {
+		it("should keep a missing precipitation probability apart from 0%", async () => {
 			const data = structuredClone(forecastData);
-			const [afternoon, tonight, saturday, saturdayNight] = data.properties.periods;
+			const [afternoon, tonight, saturday, saturdayNight, sunday, sundayNight] = data.properties.periods;
 			afternoon.probabilityOfPrecipitation.value = null;
 			tonight.probabilityOfPrecipitation.value = 30;
 			saturday.probabilityOfPrecipitation.value = null;
 			delete saturdayNight.probabilityOfPrecipitation;
+			sunday.probabilityOfPrecipitation.value = null;
+			sundayNight.probabilityOfPrecipitation.value = 0;
 
 			const result = await loadForecastDays(data);
 
 			expect(result[0].precipitationProbability).toBe(30);
-			expect(result[1].precipitationProbability).toBe(0);
+			expect(result[1].precipitationProbability).toBeNull();
+			expect(result[2].precipitationProbability).toBe(0);
 		});
 
 		it("should show the daytime weather of today when the forecast starts with an overnight period", async () => {
