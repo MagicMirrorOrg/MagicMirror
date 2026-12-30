@@ -66,7 +66,7 @@ export default NodeHelper.create({
 			provider.setCallbacks(
 				(data) => {
 					// On data received
-					const payload = { instanceId, type: config.type, data };
+					const payload = { instanceId, type: config.type, data, locationName: provider.locationName };
 					this.lastData[instanceId] = payload;
 					this.sendSocketNotification("WEATHER_DATA", payload);
 				},

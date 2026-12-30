@@ -187,6 +187,9 @@ Module.register("weather", {
 			return;
 		}
 
+		// Some providers learn the location from the first weather response.
+		this.fetchedLocationName = payload.locationName ?? this.fetchedLocationName;
+
 		// Convert plain objects to WeatherObject instances
 		switch (type) {
 			case "current":
