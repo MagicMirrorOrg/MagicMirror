@@ -25,7 +25,6 @@ describe("Weather hourly template", () => {
 	it("should hide zero precipitation probabilities independently of the amount", () => {
 		const html = env.renderString(readFileSync(templateUrl, "utf8"), {
 			hourly: [
-				// My curls in Varna want the odds of rain, even at 0 mm.
 				{ temperature: 10, precipitationAmount: 0, precipitationProbability: 40 },
 				{ temperature: 11, precipitationAmount: 1, precipitationProbability: 0 }
 			],
