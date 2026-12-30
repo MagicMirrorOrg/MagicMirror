@@ -27,6 +27,25 @@ describe("Weather type notification", () => {
 		delete global.window;
 	});
 
+	it("uses the location from weather data in the header and update notification", () => {
+		const instanceId = "weather-forecast";
+		weather.instanceId = instanceId;
+		weather.data = { header: "Forecast" };
+		weather.socketNotificationReceived("WEATHER_INITIALIZED", { instanceId, locationName: null });
+
+		const payload = { instanceId, type: "forecast", data: [] };
+		weather.socketNotificationReceived("WEATHER_DATA", { ...payload, locationName: "Ruse, BG" });
+
+		expect(weather.getHeader()).toBe("Forecast Ruse, BG");
+		expect(weather.sendNotification).toHaveBeenCalledWith("WEATHER_UPDATED", expect.objectContaining({ locationName: "Ruse, BG" }));
+
+		// Moving to Varna: the header follows, and keeps the town when an update has no name.
+		weather.socketNotificationReceived("WEATHER_DATA", { ...payload, locationName: "Varna, BG" });
+		expect(weather.getHeader()).toBe("Forecast Varna, BG");
+		weather.socketNotificationReceived("WEATHER_DATA", payload);
+		expect(weather.getHeader()).toBe("Forecast Varna, BG");
+	});
+
 	it.each([
 		["cloudy", "cloudy"],
 		["day-sunny", "day_sunny"],

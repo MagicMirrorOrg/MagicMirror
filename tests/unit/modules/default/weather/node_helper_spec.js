@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import helper from "../../../../../defaultmodules/weather/node_helper.js";
+import WeatherProvider from "../../../../../defaultmodules/weather/weatherprovider.js";
+import currentData from "../../../../mocks/weather_owm_current.json" with { type: "json" };
 
 vi.mock("node_helper", () => ({
 	default: { create: (definition) => definition }
@@ -16,6 +18,30 @@ beforeEach(() => {
 });
 
 describe("weather node_helper reconnect handling", () => {
+	it("sends the location learned from the first weather response", async ({ onTestFinished }) => {
+		const instanceId = "weather-current";
+		const createFetcher = vi.spyOn(WeatherProvider.prototype, "_createJSONFetcher").mockImplementation(() => {});
+		onTestFinished(() => createFetcher.mockRestore());
+
+		await helper.initWeatherProvider({
+			weatherProvider: "openweathermap",
+			weatherEndpoint: "/weather",
+			apiVersion: "2.5",
+			apiKey: "test-key",
+			instanceId,
+			type: "current"
+		});
+
+		expect(helper.sendSocketNotification).toHaveBeenCalledWith("WEATHER_INITIALIZED", { instanceId, locationName: null });
+		const [, onResponse] = createFetcher.mock.calls[0];
+		onResponse(currentData);
+
+		expect(helper.sendSocketNotification).toHaveBeenCalledWith("WEATHER_DATA", expect.objectContaining({
+			instanceId,
+			locationName: "Munich, DE"
+		}));
+	});
+
 	it("re-sends cached weather data when a client reconnects", async () => {
 		const instanceId = "weather-current";
 		const cachedPayload = {
