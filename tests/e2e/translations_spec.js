@@ -100,6 +100,59 @@ describe("translations", () => {
 			expect(loadSpy).toHaveBeenCalledWith(MMM, "translations/en.json", true);
 		});
 
+		it("should load the base language if the region has no translation", async () => {
+			config.language = "de-CH";
+			const loadSpy = vi.spyOn(Translator, "load").mockResolvedValue(null);
+
+			Module.register("name", { getTranslations: () => translations });
+			const MMM = Module.create("name");
+
+			await MMM.loadTranslations();
+
+			expect(loadSpy.mock.calls).toHaveLength(2);
+			expect(loadSpy).toHaveBeenCalledWith(MMM, "translations/de.json", false);
+			expect(loadSpy).toHaveBeenCalledWith(MMM, "translations/en.json", true);
+			expect(config.language).toBe("de-CH");
+		});
+
+		it("should prefer the exact language over the base language", async () => {
+			config.language = "pt-BR";
+			const loadSpy = vi.spyOn(Translator, "load").mockResolvedValue(null);
+
+			Module.register("name", { getTranslations: () => translations });
+			const MMM = Module.create("name");
+
+			await MMM.loadTranslations();
+
+			expect(loadSpy).toHaveBeenCalledWith(MMM, "translations/pt-br.json", false);
+		});
+
+		it("should load the English file once for en-gb", async () => {
+			config.language = "en-gb";
+			const loadSpy = vi.spyOn(Translator, "load").mockResolvedValue(null);
+
+			Module.register("name", { getTranslations: () => translations });
+			const MMM = Module.create("name");
+
+			await MMM.loadTranslations();
+
+			expect(loadSpy.mock.calls).toHaveLength(1);
+			expect(loadSpy).toHaveBeenCalledWith(MMM, "translations/en.json", false);
+		});
+
+		it("should load only the fallback file if the module doesn't have the base language", async () => {
+			config.language = "de-ch";
+			const loadSpy = vi.spyOn(Translator, "load").mockResolvedValue(null);
+
+			Module.register("name", { getTranslations: () => ({ en: "translations/en.json", fr: "translations/fr.json" }) });
+			const MMM = Module.create("name");
+
+			await MMM.loadTranslations();
+
+			expect(loadSpy.mock.calls).toHaveLength(1);
+			expect(loadSpy).toHaveBeenCalledWith(MMM, "translations/en.json", true);
+		});
+
 		it("should load translation fallback file", async () => {
 			config.language = "--";
 			const loadSpy = vi.spyOn(Translator, "load").mockResolvedValue(null);
