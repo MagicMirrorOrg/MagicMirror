@@ -101,9 +101,10 @@ const CalendarUtils = {
 	 *                    search: {string,required} RegEx in format //x or simple string to be searched. For (birthday) year calculation, the element matching the year must be in a RegEx group
 	 *                    replace: {string,required} Replacement string, may contain match group references (latter is required for year calculation)
 	 *                    yearmatchgroup: {number,optional} match group for year element
+	 * @param {number} year The year of the event, for the age calculation. Defaults to the current year.
 	 * @returns {string} The transformed title.
 	 */
-	titleTransform (title, titleReplace) {
+	titleTransform (title, titleReplace, year = new Date().getFullYear()) {
 		let transformedTitle = title;
 		for (const tr in titleReplace) {
 			const transform = titleReplace[tr];
@@ -121,7 +122,7 @@ const CalendarUtils = {
 						// Only the first match is used. matchAll() would throw for a "/.../" search without the g flag.
 						const yearmatch = new RegExp(needle.source, needle.flags.replace("g", "")).exec(title);
 						if (yearmatch && yearmatch.length >= transform.yearmatchgroup + 1 && yearmatch[transform.yearmatchgroup] * 1 >= 1900) {
-							const calcage = new Date().getFullYear() - yearmatch[transform.yearmatchgroup] * 1;
+							const calcage = year - yearmatch[transform.yearmatchgroup] * 1;
 							const searchstr = `$${transform.yearmatchgroup}`;
 							replacement = replacement.replace(searchstr, calcage);
 						}

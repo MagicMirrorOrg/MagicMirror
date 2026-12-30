@@ -87,4 +87,12 @@ describe("Calendar duplicate detection", () => {
 		expect(shown.title).toBe("🎵 Chorister Rehearsal");
 		expect(shown.displayTitle).toBe("Chorister Rehearsal");
 	});
+
+	it("calculates the age for the year of the event", () => {
+		calendar.config.customEvents = [{ keyword: "birthday", transform: { search: "^(.+)'s birthday (\\d{4})$", replace: "$1 ($2)", yearmatchgroup: 2 } }];
+		const nextYear = moment().add(1, "year").startOf("year").add(2, "days");
+		const [first, second] = displayed([event("Alice's birthday 1990"), event("Bob's birthday 1990", nextYear)], []);
+		expect(first.displayTitle).toBe(`Alice (${start.year() - 1990})`);
+		expect(second.displayTitle).toBe(`Bob (${nextYear.year() - 1990})`);
+	});
 });

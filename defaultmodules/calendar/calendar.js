@@ -564,7 +564,7 @@ Module.register("calendar", {
 					continue;
 				}
 				// The title as shown on screen; event.title stays untouched so customEvents keywords keep matching the original
-				event.displayTitle = this.transformTitle(event.title);
+				event.displayTitle = this.transformTitle(event.title, eventStartDateMoment.year());
 				if (limitNumberOfEntries) {
 					if (eventEndDateMoment.isBefore(maxPastDaysCompare)) {
 						continue;
@@ -639,13 +639,14 @@ Module.register("calendar", {
 	/**
 	 * Applies the title transforms of all customEvents whose keyword matches the title.
 	 * @param {string} title The original event title
+	 * @param {number} year The year of the event
 	 * @returns {string} The title as it will be displayed
 	 */
-	transformTitle (title) {
+	transformTitle (title, year) {
 		let transformedTitle = title;
 		for (const customEvent of this.config.customEvents) {
 			if (typeof customEvent.transform === "object" && new RegExp(customEvent.keyword, "gi").test(title)) {
-				transformedTitle = CalendarUtils.titleTransform(transformedTitle, [customEvent.transform]);
+				transformedTitle = CalendarUtils.titleTransform(transformedTitle, [customEvent.transform], year);
 			}
 		}
 		return transformedTitle;
