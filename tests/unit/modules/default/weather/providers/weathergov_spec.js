@@ -270,7 +270,7 @@ describe("WeatherGovProvider", () => {
 			expect(day).toHaveProperty("precipitationProbability");
 		});
 
-		const loadForecastDays = async () => {
+		const loadForecastDays = async (data = forecastData) => {
 			const provider = new WeatherGovProvider({
 				lat: 40.71,
 				lon: -74.0,
@@ -283,7 +283,7 @@ describe("WeatherGovProvider", () => {
 
 			server.use(
 				http.get(WEATHERGOV_FORECAST_URL, () => {
-					return HttpResponse.json(forecastData);
+					return HttpResponse.json(data);
 				})
 			);
 
@@ -302,6 +302,57 @@ describe("WeatherGovProvider", () => {
 			// Mock data starts on 2026-02-06 ("This Afternoon").
 			// Before the fix, slice(1) dropped today, so result[0] would have been 2026-02-07.
 			expect(result[0].date.getTime()).toBe(new Date(forecastData.properties.periods[0].startTime).getTime());
+		});
+
+		it("should use the highest precipitation probability of the day and night periods", async () => {
+			const result = await loadForecastDays();
+
+			// Friday 71/45, Saturday 0/0, Sunday 3/2, Monday 0/0, Tuesday 1/18, Wednesday 50/50, Thursday 27/21
+			expect(result.map((day) => day.precipitationProbability)).toEqual([71, 0, 3, 0, 18, 50, 27]);
+		});
+
+		it("should treat a missing precipitation probability as 0", async () => {
+			const data = structuredClone(forecastData);
+			const [afternoon, tonight, saturday, saturdayNight] = data.properties.periods;
+			afternoon.probabilityOfPrecipitation.value = null;
+			tonight.probabilityOfPrecipitation.value = 30;
+			saturday.probabilityOfPrecipitation.value = null;
+			delete saturdayNight.probabilityOfPrecipitation;
+
+			const result = await loadForecastDays(data);
+
+			expect(result[0].precipitationProbability).toBe(30);
+			expect(result[1].precipitationProbability).toBe(0);
+		});
+
+		it("should show the daytime weather of today when the forecast starts with an overnight period", async () => {
+			const data = structuredClone(forecastData);
+			// After midnight the API starts with "Overnight" (until 6am), followed by the daytime period of the same day.
+			data.properties.periods.splice(0, 2, {
+				...data.properties.periods[1],
+				name: "Overnight",
+				startTime: "2026-02-07T01:00:00-05:00",
+				endTime: "2026-02-07T06:00:00-05:00",
+				shortForecast: "Mostly Clear"
+			});
+			data.properties.periods[1].shortForecast = "Light Rain";
+			data.properties.periods[1].probabilityOfPrecipitation.value = 80;
+
+			const result = await loadForecastDays(data);
+
+			expect(result).toHaveLength(6);
+			expect(result[0].weatherType).toBe("rain");
+			expect(result[0].precipitationProbability).toBe(80);
+		});
+
+		it("should show the night weather when only the night is left of today", async () => {
+			const data = structuredClone(forecastData);
+			data.properties.periods.shift();
+
+			const result = await loadForecastDays(data);
+
+			expect(result[0].weatherType).toBe("night-cloudy");
+			expect(result[0].precipitationProbability).toBe(45);
 		});
 
 		// cspell:ignore Kolkata Kiritimati
