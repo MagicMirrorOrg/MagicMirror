@@ -1,0 +1,58 @@
+{
+	"LOADING": "\u2067در حال بارگذاری …\u2069",
+
+	"DAYBEFOREYESTERDAY": "پریروز",
+	"YESTERDAY": "دیروز",
+	"TODAY": "امروز",
+	"TOMORROW": "فردا",
+	"DAYAFTERTOMORROW": "پس‌فردا",
+	"RUNNING": "پایان در",
+	"EMPTY": "\u2067رویدادی در پیش نیست.\u2069",
+	"WEEK": "هفتهٔ {weekNumber}",
+	"WEEK_SHORT": "هفتهٔ {weekNumber}",
+
+	"N": "شمال",
+	"NNE": "شمال شمال شرق",
+	"NE": "شمال شرق",
+	"ENE": "شرق شمال شرق",
+	"E": "شرق",
+	"ESE": "شرق جنوب شرق",
+	"SE": "جنوب شرق",
+	"SSE": "جنوب جنوب شرق",
+	"S": "جنوب",
+	"SSW": "جنوب جنوب غرب",
+	"SW": "جنوب غرب",
+	"WSW": "غرب جنوب غرب",
+	"W": "غرب",
+	"WNW": "غرب شمال غرب",
+	"NW": "شمال غرب",
+	"NNW": "شمال شمال غرب",
+
+	"FEELS": "\u2067دمای احساسی {DEGREE}\u2069",
+	"PRECIP_POP": "احتمال بارش",
+	"PRECIP_AMOUNT": "میزان بارش",
+
+	"MODULE_CONFIG_CHANGED": "\u2067گزینه‌های پیکربندی ماژول {MODULE_NAME} تغییر کرده‌اند.\u2069\n\u2067لطفاً مستندات را بررسی کنید.\u2069",
+	"MODULE_CONFIG_ERROR": "\u2067خطا در ماژول {MODULE_NAME}. {ERROR}\u2069",
+	"MODULE_ERROR_MALFORMED_URL": "\u2067نشانی اینترنتی نادرست است.\u2069",
+	"MODULE_ERROR_NO_CONNECTION": "\u2067اتصال اینترنت برقرار نیست.\u2069",
+	"MODULE_ERROR_UNAUTHORIZED": "\u2067احراز مجوز ناموفق بود.\u2069",
+	"MODULE_ERROR_RATE_LIMITED": "\u2067تعداد درخواست‌ها زیاد است. بعداً دوباره تلاش می‌شود.\u2069",
+	"MODULE_ERROR_SERVER_ERROR": "\u2067خطای سرور. بعداً دوباره تلاش می‌شود.\u2069",
+	"MODULE_ERROR_CLIENT_ERROR": "\u2067درخواست ناموفق بود.\u2069",
+	"MODULE_ERROR_UNSPECIFIED": "\u2067برای جزئیات بیشتر، گزارش‌ها را بررسی کنید.\u2069",
+
+	"NEWSFEED_NO_ITEMS": "\u2067در حال حاضر خبری نیست.\u2069",
+	"NEWSFEED_ARTICLE_UNAVAILABLE": "\u2067نمایش این مقاله در اینجا ممکن نیست.\u2069",
+
+	"UPDATE_NOTIFICATION": "\u2067به‌روزرسانی MagicMirror² در دسترس است.\u2069",
+	"UPDATE_NOTIFICATION_MODULE": "\u2067به‌روزرسانی ماژول {MODULE_NAME} در دسترس است.\u2069",
+	"UPDATE_INFO_SINGLE": "\u2067نسخهٔ نصب‌شده {COMMIT_COUNT} کامیت از شاخهٔ {BRANCH_NAME} عقب است.\u2069",
+	"UPDATE_INFO_MULTIPLE": "\u2067نسخهٔ نصب‌شده {COMMIT_COUNT} کامیت از شاخهٔ {BRANCH_NAME} عقب است.\u2069",
+	"UPDATE_NOTIFICATION_DONE": "\u2067به‌روزرسانی ماژول {MODULE_NAME} انجام شد\u2069",
+	"UPDATE_NOTIFICATION_ERROR": "\u2067خطا در به‌روزرسانی ماژول {MODULE_NAME}\u2069",
+	"UPDATE_NOTIFICATION_NEED-RESTART": "\u2067راه‌اندازی دوبارهٔ MagicMirror لازم است.\u2069",
+
+	"ALERT_TITLE": "\u2067اعلان MagicMirror²\u2069",
+	"ALERT_WELCOME": "\u2067خوش آمدید، راه‌اندازی با موفقیت انجام شد!\u2069"
+}
