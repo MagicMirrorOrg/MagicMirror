@@ -1,7 +1,7 @@
 import "../node_modules/nunjucks/browser/nunjucks.min.js";
 import { loadFileForModule } from "./loader.js";
 import { MMSocket } from "./socketclient.js";
-import { findTranslationLanguage, Translator } from "./translator.js";
+import { Translator } from "./translator.js";
 
 /**
  * Provides the base state and lifecycle for browser-side modules.
@@ -299,7 +299,7 @@ export class Module {
 	 */
 	async loadTranslations () {
 		const translations = this.getTranslations() || {};
-		const language = findTranslationLanguage(globalThis.config.language, translations);
+		const language = Translator.findLanguage(globalThis.config.language, translations);
 
 		const languages = Object.keys(translations);
 		const fallbackLanguage = languages[0];
