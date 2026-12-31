@@ -189,6 +189,7 @@ Module.register("newsfeed", {
 		return {
 			loaded: true,
 			config: this.config,
+			isShowingDescription: this.isShowingDescription,
 			sourceTitle: item.sourceTitle,
 			publishDate: moment(new Date(item.pubdate)).fromNow(),
 			title: item.title,
