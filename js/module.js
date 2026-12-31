@@ -299,7 +299,7 @@ export class Module {
 	 */
 	async loadTranslations () {
 		const translations = this.getTranslations() || {};
-		const language = globalThis.config.language.toLowerCase();
+		const language = Translator.findLanguage(globalThis.config.language, translations);
 
 		const languages = Object.keys(translations);
 		const fallbackLanguage = languages[0];

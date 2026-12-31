@@ -225,6 +225,44 @@ describe("Translator", () => {
 		});
 	});
 
+	describe("loadCoreTranslations with a regional language", () => {
+		const file = "http://localhost:3001/translations/translation_test.json";
+
+		it("should use the base language if the region has no translation", async () => {
+			const Translator = await getFreshTranslator();
+			global.translations = { en: "http://localhost:3001/translations/missing.json", fr: file };
+			await Translator.loadCoreTranslations("fr-CA");
+
+			expect(Translator.coreTranslations).toEqual(translationTestData);
+		});
+
+		it("should prefer the exact language over the base language", async () => {
+			const Translator = await getFreshTranslator();
+			global.translations = { pt: "http://localhost:3001/translations/missing.json", "pt-br": file };
+			await Translator.loadCoreTranslations("pt-br");
+
+			expect(Translator.coreTranslations).toEqual(translationTestData);
+		});
+
+		it("should use English for en-gb", async () => {
+			const Translator = await getFreshTranslator();
+			global.translations = { en: file, de: "http://localhost:3001/translations/missing.json" };
+			await Translator.loadCoreTranslations("en-gb");
+
+			expect(Translator.coreTranslations).toEqual(translationTestData);
+			expect(Translator.coreTranslationsFallback).toEqual(translationTestData);
+		});
+
+		it("should load only the core fallback if the base language is missing, too", async () => {
+			const Translator = await getFreshTranslator();
+			global.translations = { en: file, "zh-cn": file };
+			await Translator.loadCoreTranslations("zh-hk");
+
+			expect(Translator.coreTranslations).toEqual({});
+			expect(Translator.coreTranslationsFallback).toEqual(translationTestData);
+		});
+	});
+
 	describe("loadCoreTranslationsFallback", () => {
 		it("should load core translations fallback", async () => {
 			const Translator = await getFreshTranslator();

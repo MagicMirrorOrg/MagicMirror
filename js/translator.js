@@ -96,13 +96,24 @@ export const Translator = {
 	},
 
 	/**
+	 * Find the best available translation for a language: the exact code, or else its base language ("fr-ca" -> "fr").
+	 * @param {string} language The configured language code.
+	 * @param {object} translations The available translations, with lowercase language codes as keys.
+	 * @returns {string|undefined} the matching key in translations, or undefined if there is none
+	 */
+	findLanguage (language, translations) {
+		// The keys are lowercase, but "pt-BR" is a common notation, too
+		const code = String(language).toLowerCase();
+		return [code, code.split("-")[0]].find((candidate) => Object.hasOwn(translations, candidate));
+	},
+
+	/**
 	 * Load the core translations.
 	 * @param {string} lang The language identifier of the core language.
 	 */
 	async loadCoreTranslations (lang) {
-		// The keys in translations.js are lowercase, but "pt-BR" is a common notation, too
-		const language = String(lang).toLowerCase();
-		if (language in globalThis.translations) {
+		const language = this.findLanguage(lang, globalThis.translations);
+		if (language) {
 			Log.log(`[translator] Loading core translation file: ${globalThis.translations[language]}`);
 			this.coreTranslations = await loadJSON(globalThis.translations[language]);
 		} else {
