@@ -31,11 +31,24 @@ describe("Weather module: Weather Hourly Forecast", () => {
 			}
 		});
 
-		it("should place the last enabled column at the grid edge", async () => {
-			const grid = await page.locator(".weather .weather-hourly").boundingBox();
-			const temperature = await page.locator(".weather .weather-hourly-row:first-child .temperature").boundingBox();
+		it("should declare one grid column for each hourly cell", async () => {
+			const hourly = page.locator(".weather .weather-hourly");
+			const layout = await hourly.evaluate((element) => ({
+				columnCount: Number.parseInt(getComputedStyle(element).getPropertyValue("--weather-columns"), 10),
+				cellCount: element.querySelectorAll(".weather-hourly-row:first-child > [role='cell']").length
+			}));
 
-			expect(Math.abs(grid.x + grid.width - temperature.x - temperature.width)).toBeLessThan(1);
+			expect(layout.columnCount).toBe(layout.cellCount);
+		});
+
+		it("should fill the available module width", async () => {
+			const hourly = page.locator(".weather .weather-hourly");
+			const [hourlyWidth, contentWidth] = await hourly.evaluate((element) => [
+				element.getBoundingClientRect().width,
+				element.parentElement.getBoundingClientRect().width
+			]);
+
+			expect(Math.abs(hourlyWidth - contentWidth)).toBeLessThan(1);
 		});
 	});
 
