@@ -140,7 +140,7 @@ const CalendarUtils = {
 	 * @returns {boolean} True if the event has a duration.
 	 */
 	hasEventDuration (event) {
-		return event.startDate !== event.endDate;
+		return event.hasDuration !== false && event.startDate !== event.endDate;
 	},
 
 	/**

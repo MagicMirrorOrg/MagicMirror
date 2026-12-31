@@ -141,7 +141,7 @@ const CalendarFetcherUtils = {
 			}
 
 			for (const instance of instances) {
-				const { event: instanceEvent, startMoment, endMoment, isRecurring, isFullDay } = instance;
+				const { event: instanceEvent, startMoment, endMoment, hasDuration, isRecurring, isFullDay } = instance;
 
 				// Filter logic
 				if (endMoment.isBefore(pastLocalMoment) || startMoment.isAfter(futureLocalMoment)) {
@@ -166,6 +166,7 @@ const CalendarFetcherUtils = {
 					title: instanceTitle,
 					startDate: startMoment.format("x"),
 					endDate: endMoment.format("x"),
+					hasDuration,
 					fullDayEvent: isFullDay,
 					recurringEvent: isRecurring,
 					class: event.class,
@@ -319,8 +320,10 @@ const CalendarFetcherUtils = {
 				}
 				// Events without DTEND (e.g. reminders) get start === end from node-ical;
 				// extend to end-of-day so they remain visible on the calendar.
-				if (startMoment.valueOf() === endMoment.valueOf()) endMoment = endMoment.endOf("day");
-				return { event: inst.event, startMoment, endMoment, isRecurring: inst.isRecurring, isFullDay: inst.isFullDay };
+				// showEndsOnlyWithDuration has to know that this 23:59 is not a real end.
+				const hasDuration = startMoment.valueOf() !== endMoment.valueOf();
+				if (!hasDuration) endMoment = endMoment.endOf("day");
+				return { event: inst.event, startMoment, endMoment, hasDuration, isRecurring: inst.isRecurring, isFullDay: inst.isFullDay };
 			});
 	},
 
