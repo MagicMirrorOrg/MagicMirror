@@ -313,8 +313,9 @@ class EnvCanadaProvider extends WeatherProvider {
 			if (temp) tempToday = parseFloat(temp);
 		}
 
-		if (forecasts[index + 1]) {
-			const temp = this.#extract(forecasts[index + 1], /<temperature[^>]*>(.*?)<\/temperature>/);
+		const nightIndex = hasToday ? index + 1 : index;
+		if (forecasts[nightIndex]) {
+			const temp = this.#extract(forecasts[nightIndex], /<temperature[^>]*>(.*?)<\/temperature>/);
 			if (temp) tempTonight = parseFloat(temp);
 		}
 
