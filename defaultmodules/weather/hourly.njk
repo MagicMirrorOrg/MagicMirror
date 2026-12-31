@@ -32,8 +32,8 @@
           </div>
         {% endif %}
         {% if config.showPrecipitationProbability %}
-          <div class="align-right bright precipitation-prob{% if config.hideZeroes and hour.precipitationAmount <= 0 %}{{ " weather-hidden" }}{% endif %}" role="cell">
-            {% if not config.hideZeroes or hour.precipitationAmount > 0 %}
+          <div class="align-right bright precipitation-prob{% if config.hideZeroes and hour.precipitationProbability <= 0 %}{{ " weather-hidden" }}{% endif %}" role="cell">
+            {% if not config.hideZeroes or hour.precipitationProbability > 0 %}
               {{ hour.precipitationProbability | unit('precip', '%') }}
             {% endif %}
           </div>
