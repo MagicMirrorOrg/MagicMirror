@@ -187,6 +187,25 @@ describe("EnvCanadaProvider", () => {
 	});
 
 	describe("Forecast Parsing", () => {
+		it.each([false, true])("should use tonight's low when tomorrow is present: %s", async (includeTomorrow) => {
+			const forecasts = cityPageXML.match(/<forecast>(.*?)<\/forecast>/gs);
+			const periods = includeTomorrow ? forecasts.slice(1) : [forecasts[1]];
+			const xml = cityPageXML.replace(/<forecastGroup>.*?<\/forecastGroup>/s, `<forecastGroup>${periods.join("")}</forecastGroup>`);
+			server.use(http.get(ENVCANADA_CITYPAGE_PATTERN, () => new HttpResponse(xml)));
+			const provider = new EnvCanadaProvider({ siteCode: "s0000458", provCode: "ON", type: "forecast" });
+			const dataPromise = new Promise((resolve, reject) => provider.setCallbacks(resolve, reject));
+			try {
+				provider.initialize();
+				provider.start();
+				const result = await dataPromise;
+				expect(result[0].minTemperature).toBe(-21);
+				expect(result[0].maxTemperature).toBe(-20.3);
+				expect(result.slice(1, 2).map((day) => [day.minTemperature, day.maxTemperature])).toEqual(includeTomorrow ? [[-14, -12]] : []);
+			} finally {
+				provider.stop();
+			}
+		});
+
 		it("should parse daily forecast from XML", async () => {
 			const provider = new EnvCanadaProvider({
 				siteCode: "s0000458",
