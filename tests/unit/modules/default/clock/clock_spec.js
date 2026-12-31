@@ -165,14 +165,15 @@ describe("Clock module", () => {
 			vi.unstubAllGlobals();
 		});
 
-		const isMoonHighlighted = (time) => {
+		const getMoon = (time) => {
 			vi.setSystemTime(new Date(time));
 
 			const [digital] = clockModule.getDom().children;
-			const moon = digital.children.find((child) => child.className.startsWith("moon"));
 
-			return moon.innerHTML.startsWith("<span class=\"bright\">");
+			return digital.children.find((child) => child.className.startsWith("moon")).innerHTML;
 		};
+
+		const isMoonHighlighted = (time) => getMoon(time).startsWith("<span class=\"bright\">");
 
 		// In Berlin the moon rose on 2026-12-25 at 17:36, set on 2026-12-26 at 10:17 and rose again at 19:11
 		it.each([
@@ -187,6 +188,17 @@ describe("Clock module", () => {
 			Object.assign(clockModule.config, { timezone: "UTC", lat: -62, lon: 13.4 });
 
 			expect(isMoonHighlighted("2026-01-15T21:17:00Z")).toBe(true);
+		});
+
+		// Full moon was on 2026-12-24 at 02:28, new moon is on 2027-01-07 at 21:24
+		it.each([
+			["the evening before full moon", "2026-12-23T21:00:00+01:00", "🌕"],
+			["three days after full moon", "2026-12-26T21:00:00+01:00", "🌖"],
+			["the day before new moon", "2027-01-06T21:00:00+01:00", "🌑"]
+		])("shows the icon of the nearest moon phase: %s", (_, time, icon) => {
+			clockModule.config.showMoonTimes = "phase";
+
+			expect(getMoon(time)).toContain(icon);
 		});
 	});
 });
