@@ -92,7 +92,7 @@
 		"globals": "^17.15.1",
 		"helmet": "^9.0.0",
 		"html-to-text": "^10.0.1",
-		"iconv-lite": "^0.7.3",
+		"iconv-lite": "^1.1.0",
 		"ics-filter": "^1.0.6",
 		"ipaddr.js": "^2.5.0",
 		"moment": "^2.31.0",
@@ -101,7 +101,7 @@
 		"nunjucks": "^3.2.5",
 		"socket.io": "^4.8.4",
 		"suncalc": "^2.1.4",
-		"systeminformation": "^6.6.0",
+		"systeminformation": "^6.8.0",
 		"undici": "^8.14.1",
 		"weathericons": "^2.1.0"
 	},
@@ -109,13 +109,13 @@
 		"@eslint/css": "^2.0.1",
 		"@eslint/js": "^10.0.1",
 		"@eslint/markdown": "^9.1.0",
-		"@stylistic/eslint-plugin": "^6.1.1",
+		"@stylistic/eslint-plugin": "^6.1.2",
 		"@vitest/coverage-v8": "^5.1.2",
-		"@vitest/eslint-plugin": "^1.6.29",
+		"@vitest/eslint-plugin": "^1.6.30",
 		"@vitest/ui": "^5.1.2",
 		"cspell": "^10.7.0",
 		"eslint-plugin-import-x": "^4.20.5",
-		"eslint-plugin-jsdoc": "^65.10.4",
+		"eslint-plugin-jsdoc": "^65.12.1",
 		"eslint-plugin-package-json": "^1.15.3",
 		"eslint-plugin-playwright": "^2.12.3",
 		"express-basic-auth": "^1.2.1",
@@ -124,11 +124,11 @@
 		"msw": "^3.0.13",
 		"playwright": "^1.66.1",
 		"prettier": "^3.10.3",
-		"prettier-plugin-jinja-template": "^2.2.0",
+		"prettier-plugin-jinja-template": "^2.2.2",
 		"vitest": "^5.1.2"
 	},
 	"optionalDependencies": {
-		"electron": "^45.8.2"
+		"electron": "^45.8.3"
 	},
 	"engines": {
 		"node": ">=22.22.2 <23 || >=24"
