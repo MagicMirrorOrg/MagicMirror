@@ -116,11 +116,24 @@ describe("Weather module: Weather Forecast", () => {
 			}
 		});
 
-		it("should place the last enabled column at the grid edge", async () => {
-			const grid = await page.locator(".weather .myTableClass.weather-forecast").boundingBox();
-			const precipitationAmount = await page.locator(".weather .myTableClass.weather-forecast .weather-forecast-row:first-child .precipitation-amount").boundingBox();
+		it("should declare one grid column for each forecast cell", async () => {
+			const forecast = page.locator(".weather .myTableClass.weather-forecast");
+			const layout = await forecast.evaluate((element) => ({
+				columnCount: Number.parseInt(getComputedStyle(element).getPropertyValue("--weather-columns"), 10),
+				cellCount: element.querySelectorAll(".weather-forecast-row:first-child > [role='cell']").length
+			}));
 
-			expect(Math.abs(grid.x + grid.width - precipitationAmount.x - precipitationAmount.width)).toBeLessThan(1);
+			expect(layout.columnCount).toBe(layout.cellCount);
+		});
+
+		it("should fill the module width with optional columns", async () => {
+			const forecast = page.locator(".weather .myTableClass.weather-forecast");
+			const [forecastWidth, contentWidth] = await forecast.evaluate((element) => [
+				element.getBoundingClientRect().width,
+				element.parentElement.getBoundingClientRect().width
+			]);
+
+			expect(Math.abs(forecastWidth - contentWidth)).toBeLessThan(1);
 		});
 
 		it("should expose forecast column order through CSS", async () => {
