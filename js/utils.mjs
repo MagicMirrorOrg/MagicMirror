@@ -10,9 +10,8 @@ import defaults from "./defaults.mjs";
 import { clock as deprecatedClock, configs as deprecatedConfigs } from "./deprecated.mjs";
 import { getConfigFilePath } from "#server_functions";
 
-const modulePositions = []; // will get list from index.html
-const regionRegEx = /"region ([^"]*)/i;
-const indexFileName = "index.html";
+const regionRegEx = /"region (?<region>[^"\r\n]*)"/gi;
+const indexHtmlPath = path.join(import.meta.dirname, "..", "index.html");
 const linter = new Linter();
 
 /**
@@ -60,40 +59,23 @@ const requireFromString = (src) => {
 };
 
 /**
- * Checks whether the provided module position exists.
- * @param {string} position - Candidate module position.
- * @returns {boolean} True when the position is known.
- */
-const moduleHasValidPosition = (position) => {
-	return getModulePositions().includes(position);
-};
-
-/**
- * Discovers module positions from index.html and caches them.
+ * Discovers module positions from index.html.
  * @returns {Array<string>} Discovered module positions.
  */
 const getModulePositions = () => {
-	// if not already discovered
-	if (modulePositions.length === 0) {
-		// get the lines of the index.html
-		const lines = fs.readFileSync(indexFileName).toString().split("\n");
-		// loop thru the lines
-		lines.forEach((line) => {
-			// run the regex on each line
-			const results = regionRegEx.exec(line);
-			// if the regex returned something
-			if (results && results.length > 0) {
-				// get the position parts and replace space with underscore
-				const positionName = results[1].replace(" ", "_");
-				// add it to the list only if not already present (avoid duplicates)
-				if (!modulePositions.includes(positionName)) {
-					modulePositions.push(positionName);
-				}
-			}
-		});
+	const html = fs.readFileSync(indexHtmlPath, "utf-8");
+	// Commented-out regions must not become available positions.
+	const htmlWithoutComments = html.replace(/<!--[\s\S]*?-->/g, " ");
+	// Keep each position once, in the order it appears in the layout.
+	const positions = new Set();
+
+	for (const match of htmlWithoutComments.matchAll(regionRegEx)) {
+		const region = match.groups.region;
+		// Only replace the first space; remaining classes are used by the browser.
+		positions.add(region.replace(" ", "_"));
 	}
-	// return the list to the caller
-	return modulePositions;
+
+	return [...positions];
 };
 
 /**
@@ -280,7 +262,7 @@ const formatConfigSyntaxErrors = (errors) => {
 const validateModulePositions = (data) => {
 	Log.info("Checking modules structure configuration ...");
 
-	const positionList = getModulePositions();
+	const positionList = data.modulePositions;
 
 	// `modules` always exists (defaults.js provides a default array), but guard against it being overridden with a non-array value
 	if (data.modules !== undefined && !Array.isArray(data.modules)) {
@@ -314,4 +296,4 @@ const validateModulePositions = (data) => {
 	Log.info(styleText("green", "Your modules structure configuration doesn't contain errors :)"));
 };
 
-export { loadConfig, moduleHasValidPosition, ConfigError };
+export { loadConfig, getModulePositions, ConfigError };

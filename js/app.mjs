@@ -7,7 +7,7 @@ import { Agent, setGlobalDispatcher } from "undici";
 import packageJson from "../package.json" with { type: "json" };
 import Log from "./logger.mjs";
 import Server from "./server.mjs";
-import { ConfigError, loadConfig, moduleHasValidPosition } from "./utils.mjs";
+import { ConfigError, loadConfig } from "./utils.mjs";
 import { getEnvVarsAsObj } from "#server_functions";
 // global absolute root path
 global.root_path = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -258,7 +258,7 @@ class App {
 			for (const module of config.modules) {
 				if (module.disabled) continue;
 				if (module.module) {
-					if (moduleHasValidPosition(module.position) || typeof (module.position) === "undefined") {
+					if (config.modulePositions.includes(module.position) || typeof (module.position) === "undefined") {
 						// Only add this module to be loaded if it is not a duplicate (repeated instance of the same module)
 						if (!modules.includes(module.module)) {
 							modules.push(module.module);
