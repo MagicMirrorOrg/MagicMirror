@@ -204,7 +204,7 @@ Module.register("clock", {
 			const moonTimes = SunCalc.getMoonTimes(now, this.config.lat, this.config.lon);
 			const moonRise = moonTimes.rise;
 			let moonSet;
-			if (moment(moonTimes.set).isAfter(moonTimes.rise)) {
+			if (moonTimes.set && (!moonRise || moonTimes.set.getTime() > moonRise.getTime())) {
 				moonSet = moonTimes.set;
 			} else {
 				const nextMoonTimes = SunCalc.getMoonTimes(now.clone().add(1, "day"), this.config.lat, this.config.lon);

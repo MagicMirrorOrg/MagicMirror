@@ -190,6 +190,18 @@ describe("Clock module", () => {
 			expect(isMoonHighlighted("2026-01-15T21:17:00Z")).toBe(true);
 		});
 
+		// In Berlin the moon rises on 2026-01-25 at 10:04 and sets on 2026-01-26 at 01:15
+		it.each([
+			["before moonrise", "2026-01-25T08:00:00+01:00", "01:15"],
+			["after moonrise", "2026-01-25T20:00:00+01:00", "01:15"],
+			// On 2026-01-10 the moon sets at 10:53 and does not rise again that day
+			["after moonset on a day without moonrise", "2026-01-10T20:00:00+01:00", "10:53"]
+		])("does not compare a missing moon event with now: %s", (_, time, expected) => {
+			vi.stubGlobal("formatTime", (config, date) => moment(date).tz(config.timezone).format("HH:mm"));
+
+			expect(getMoon(time)).toContain(`fa-arrow-down" aria-hidden="true"></i> ${expected}</span>`);
+		});
+
 		// Full moon was on 2026-12-24 at 02:28, new moon is on 2027-01-07 at 21:24
 		it.each([
 			["the evening before full moon", "2026-12-23T21:00:00+01:00", "🌕"],
