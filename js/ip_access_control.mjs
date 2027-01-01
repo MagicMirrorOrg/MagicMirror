@@ -1,7 +1,7 @@
 import ipaddr from "ipaddr.js";
 import Log from "./logger.mjs";
 
-const sanitizeForLog = (value) => String(value).replace(/[\r\n\x00-\x1F\x7F]/g, "");
+const sanitizeForLog = (value) => String(value).replace(/\p{Cc}/gu, "");
 
 /**
  * Checks if a client IP matches any entry in the whitelist
@@ -143,7 +143,7 @@ const accessDenialReason = (req, whitelist, trustedProxies, allowedOrigins, allo
 			req.headers.host
 		)
 	) {
-		return `Origin ${String(req.headers.origin).replace(/[\r\n]/g, "")} is not allowed`;
+		return `Origin ${sanitizeForLog(req.headers.origin)} is not allowed`;
 	}
 
 	if (Array.isArray(whitelist) && whitelist.length > 0) {
@@ -153,8 +153,7 @@ const accessDenialReason = (req, whitelist, trustedProxies, allowedOrigins, allo
 			return "Client IP could not be determined";
 		}
 		if (!isIpInList(clientIp, whitelist)) {
-			const safeClientIp = String(clientIp).replace(/[\r\n]/g, "");
-			return `IP ${safeClientIp} is not allowed`;
+			return `IP ${sanitizeForLog(clientIp)} is not allowed`;
 		}
 	}
 
