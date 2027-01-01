@@ -145,26 +145,35 @@ class WeatherbitProvider extends WeatherProvider {
 			windSpeed: parseFloat(current.wind_spd),
 			windFromDirection: current.wind_dir ?? null,
 			weatherType: this.#convertWeatherType(current.weather.icon),
-			sunrise: null,
-			sunset: null
+			sunrise: this.#parseSunTime(current.sunrise, current),
+			sunset: this.#parseSunTime(current.sunset, current)
 		};
 
-		// Parse sunrise/sunset from HH:mm format (already in local time)
-		if (current.sunrise) {
-			const [hours, minutes] = current.sunrise.split(":");
-			const sunrise = new Date(current.ts * 1000);
-			sunrise.setHours(parseInt(hours), parseInt(minutes), 0, 0);
-			weather.sunrise = sunrise;
-		}
-
-		if (current.sunset) {
-			const [hours, minutes] = current.sunset.split(":");
-			const sunset = new Date(current.ts * 1000);
-			sunset.setHours(parseInt(hours), parseInt(minutes), 0, 0);
-			weather.sunset = sunset;
-		}
-
 		return weather;
+	}
+
+	/**
+	 * Converts a Weatherbit sun time, a UTC clock time without a date, into a date.
+	 * @param {string|null} time The UTC time as HH:mm.
+	 * @param {object} current The observation the sun time belongs to.
+	 * @returns {Date|null} The time on the local day of the observation, or null if missing.
+	 */
+	#parseSunTime (time, current) {
+		if (!time) return null;
+
+		const [hours, minutes] = time.split(":").map(Number);
+		const localDay = new Intl.DateTimeFormat("en-CA", { timeZone: current.timezone });
+		const observationDay = localDay.format(current.ts * 1000);
+
+		// The UTC date can be one day before or after the local date.
+		for (const offset of [-1, 0, 1]) {
+			const date = new Date(current.ts * 1000);
+			date.setUTCDate(date.getUTCDate() + offset);
+			date.setUTCHours(hours, minutes, 0, 0);
+			if (localDay.format(date) === observationDay) return date;
+		}
+
+		return null;
 	}
 
 	/**
