@@ -1,12 +1,10 @@
-global.moment = require("moment-timezone");
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { async as icalAsync } from "node-ical";
+import moment from "moment-timezone";
 
-const ical = require("node-ical");
-const moment = require("moment-timezone");
-const defaults = require("../../../../../js/defaults");
-
-const CalendarFetcherUtils = require(`../../../../../${defaults.defaultModulesDir}/calendar/calendarfetcherutils`);
-
-const CalendarFetcher = require(`../../../../../${defaults.defaultModulesDir}/calendar/calendarfetcher`);
+globalThis.moment = moment;
+const { CalendarFetcherUtils } = await import("../../../../../defaultmodules/calendar/calendarfetcherutils.js");
+const { CalendarFetcher } = await import("../../../../../defaultmodules/calendar/calendarfetcher.js");
 
 const makeFetcher = (options = {}) => new CalendarFetcher(
 	options.url ?? "http://test.example.com/cal.ics",
@@ -16,7 +14,8 @@ const makeFetcher = (options = {}) => new CalendarFetcher(
 	options.maximumNumberOfDays ?? 365,
 	options.auth ?? null,
 	options.includePastEvents ?? false,
-	options.selfSignedCert ?? false
+	options.selfSignedCert ?? false,
+	options.hideEventsDeclinedBy ?? []
 );
 
 // Triggers a fetch and resolves once the fetcher finishes (success or error).
@@ -45,6 +44,7 @@ const futureEventICS = () => {
 describe("CalendarFetcher", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
+		vi.useRealTimers();
 	});
 
 	describe("304 handling", () => {
@@ -57,6 +57,23 @@ describe("CalendarFetcher", () => {
 			// 304 Not Modified has an empty body: events must be preserved
 			await emitResponse(fetcher, new Response(null, { status: 304 }));
 			expect(fetcher.events).toHaveLength(1);
+		});
+	});
+
+	describe("hideEventsDeclinedBy", () => {
+		it("passes the configured addresses through to event filtering", async () => {
+			const declinedICS = futureEventICS().replace(
+				"SUMMARY:Future Event",
+				"SUMMARY:Future Event\r\nATTENDEE;PARTSTAT=DECLINED;CN=me@example.com:mailto:me@example.com"
+			);
+
+			const showing = makeFetcher();
+			await emitResponse(showing, new Response(declinedICS, { status: 200 }));
+			expect(showing.events).toHaveLength(1);
+
+			const hiding = makeFetcher({ hideEventsDeclinedBy: ["me@example.com"] });
+			await emitResponse(hiding, new Response(declinedICS, { status: 200 }));
+			expect(hiding.events).toHaveLength(0);
 		});
 	});
 
@@ -78,7 +95,7 @@ describe("CalendarFetcher", () => {
 			await emitResponse(fetcher, new Response(futureEventICS(), { status: 200 }));
 			expect(fetcher.events).toHaveLength(1);
 
-			vi.spyOn(ical.async, "parseICS").mockRejectedValueOnce(new Error("invalid ics"));
+			vi.spyOn(icalAsync, "parseICS").mockRejectedValueOnce(new Error("invalid ics"));
 			const error = await emitResponse(fetcher, new Response("BROKEN", { status: 200 }));
 
 			expect(fetcher.events).toHaveLength(1);
@@ -101,30 +118,52 @@ describe("CalendarFetcher", () => {
 		});
 
 		it("shouldRefetch respects reload interval boundaries", () => {
+			vi.useFakeTimers({ toFake: ["Date"] });
+			vi.setSystemTime(new Date("2026-12-09T10:00:00Z"));
 			const fetcher = makeFetcher();
 
 			expect(fetcher.shouldRefetch()).toBe(true);
 
-			fetcher.lastFetch = Date.now() - 59999;
+			fetcher.lastFetch = Date.now();
+			vi.advanceTimersByTime(59999);
 			expect(fetcher.shouldRefetch()).toBe(false);
 
-			fetcher.lastFetch = Date.now() - 60000;
+			vi.advanceTimersByTime(1);
 			expect(fetcher.shouldRefetch()).toBe(true);
 		});
 
 		it("passes configured filter options to CalendarFetcherUtils.filterEvents", async () => {
 			const excludedEvents = ["Do not show me"];
 			const filterSpy = vi.spyOn(CalendarFetcherUtils, "filterEvents");
-			const fetcher = makeFetcher({ excludedEvents, maximumEntries: 7, maximumNumberOfDays: 30, includePastEvents: true });
+			const fetcher = makeFetcher({ excludedEvents, maximumEntries: 7, maximumNumberOfDays: 30, includePastEvents: true, hideEventsDeclinedBy: ["me@example.com"] });
 
 			await emitResponse(fetcher, new Response(futureEventICS(), { status: 200 }));
 
 			expect(filterSpy).toHaveBeenCalledWith(expect.any(Object), {
 				excludedEvents,
+				hideEventsDeclinedBy: ["me@example.com"],
 				includePastEvents: true,
 				maximumEntries: 7,
 				maximumNumberOfDays: 30
 			});
+		});
+	});
+	describe("isTransientError", () => {
+		it("treats network errors with retries left as transient", () => {
+			expect(makeFetcher().isTransientError({ errorType: "NETWORK_ERROR", retryCount: 1 })).toBe(true);
+		});
+
+		it("treats network errors as persistent once retries are used up", () => {
+			expect(makeFetcher().isTransientError({ errorType: "NETWORK_ERROR", retryCount: 3 })).toBe(false);
+		});
+
+		it("treats server errors with retries left as transient", () => {
+			expect(makeFetcher().isTransientError({ errorType: "SERVER_ERROR", retryCount: 2 })).toBe(true);
+		});
+
+		it("never treats auth or parse errors as transient", () => {
+			expect(makeFetcher().isTransientError({ errorType: "AUTH_FAILURE", retryCount: 0 })).toBe(false);
+			expect(makeFetcher().isTransientError({ errorType: "PARSE_ERROR" })).toBe(false);
 		});
 	});
 });

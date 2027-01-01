@@ -1,9 +1,9 @@
-const stream = require("node:stream");
-const FeedParser = require("feedparser");
-const iconv = require("iconv-lite");
-const Log = require("logger");
-const { normalizeFeedItem } = require("./feeditem");
-const HTTPFetcher = require("#http_fetcher");
+import stream from "node:stream";
+import FeedParser from "feedparser";
+import iconv from "iconv-lite";
+import Log from "logger";
+import HTTPFetcher from "../../js/http_fetcher.mjs";
+import { normalizeFeedItem } from "./feeditem.js";
 
 // The complete set of basic formatting tags users are allowed to opt into via the
 // `allowedBasicHtmlTags` config option. These are inline emphasis / line-break tags that
@@ -24,14 +24,12 @@ class NewsfeedFetcher {
 	 * @param {number} reloadInterval - Time in ms between fetches
 	 * @param {string} encoding - Encoding of the feed (e.g., 'UTF-8')
 	 * @param {boolean} logFeedWarnings - If true log warnings when there is an error parsing a news article
-	 * @param {boolean} useCorsProxy - If true cors proxy is used for article url's
 	 * @param {string[]} allowedBasicHtmlTags - Basic formatting tags to keep in title and description. Only tags from the safe list are honored; anything else is ignored.
 	 */
-	constructor (url, reloadInterval, encoding, logFeedWarnings, useCorsProxy, allowedBasicHtmlTags = []) {
+	constructor (url, reloadInterval, encoding, logFeedWarnings, allowedBasicHtmlTags = []) {
 		this.url = url;
 		this.encoding = encoding;
 		this.logFeedWarnings = logFeedWarnings;
-		this.useCorsProxy = useCorsProxy;
 
 		// Keep only tags from the hardcoded safe list; warn about (and ignore) anything else.
 		const requestedTags = (Array.isArray(allowedBasicHtmlTags) ? allowedBasicHtmlTags : []).map((tag) => String(tag).trim().toLowerCase());
@@ -96,7 +94,6 @@ class NewsfeedFetcher {
 		parser.on("data", (item) => {
 			const normalizedItem = normalizeFeedItem(item, {
 				allowedBasicHtmlTags: this.allowedBasicHtmlTags,
-				useCorsProxy: this.useCorsProxy,
 				logFeedWarnings: this.logFeedWarnings
 			});
 			if (normalizedItem) {
@@ -138,10 +135,18 @@ class NewsfeedFetcher {
 		}
 	}
 
+	/**
+	 * Starts periodic feed fetching.
+	 * @returns {void}
+	 */
 	startFetch () {
 		this.httpFetcher.startPeriodicFetch();
 	}
 
+	/**
+	 * Broadcasts the parsed feed items to the registered callback.
+	 * @returns {void}
+	 */
 	broadcastItems () {
 		if (this.items.length <= 0) {
 			Log.info("No items to broadcast yet.");
@@ -151,15 +156,23 @@ class NewsfeedFetcher {
 		this.itemsReceivedCallback(this);
 	}
 
-	/** @param {function(NewsfeedFetcher): void} callback - Called when items are received */
+	/**
+	 * Registers a callback for received feed items.
+	 * @param {function(NewsfeedFetcher): void} callback Called when items are received.
+	 * @returns {void}
+	 */
 	onReceive (callback) {
 		this.itemsReceivedCallback = callback;
 	}
 
-	/** @param {function(NewsfeedFetcher, object): void} callback - Called on fetch error */
+	/**
+	 * Registers a callback for feed fetch errors.
+	 * @param {function(NewsfeedFetcher, object): void} callback Called on fetch error.
+	 * @returns {void}
+	 */
 	onError (callback) {
 		this.fetchFailedCallback = callback;
 	}
 }
 
-module.exports = NewsfeedFetcher;
+export default NewsfeedFetcher;

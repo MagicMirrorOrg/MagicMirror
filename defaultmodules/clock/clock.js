@@ -46,14 +46,16 @@ Module.register("clock", {
 		this.second = moment().second();
 		this.minute = moment().minute();
 
-		// Calculate how many ms should pass until next update depending on if seconds is displayed or not
-		const delayCalculator = (reducedSeconds) => {
+		// Calculate how many ms should pass until the next second or minute starts, depending on if seconds is displayed or not.
+		// Always measured from the current time, so a timer that fired late does not delay every later update.
+		const delayCalculator = () => {
 			const EXTRA_DELAY = 50; // Deliberate imperceptible delay to prevent off-by-one timekeeping errors
+			const now = moment();
 
 			if (this.config.displaySeconds) {
-				return 1000 - moment().milliseconds() + EXTRA_DELAY;
+				return 1000 - now.milliseconds() + EXTRA_DELAY;
 			} else {
-				return (60 - reducedSeconds) * 1000 - moment().milliseconds() + EXTRA_DELAY;
+				return (60 - now.seconds()) * 1000 - now.milliseconds() + EXTRA_DELAY;
 			}
 		};
 
@@ -67,7 +69,7 @@ Module.register("clock", {
 					this.second = moment().second();
 					if (this.second !== 0) {
 						this.sendNotification("CLOCK_SECOND", this.second);
-						setTimeout(notificationTimer, delayCalculator(0));
+						setTimeout(notificationTimer, delayCalculator());
 						return;
 					}
 				}
@@ -77,12 +79,11 @@ Module.register("clock", {
 				this.sendNotification("CLOCK_MINUTE", this.minute);
 			}
 
-			setTimeout(notificationTimer, delayCalculator(0));
+			setTimeout(notificationTimer, delayCalculator());
 		};
 
-		// Set the initial timeout with the amount of seconds elapsed as
-		// reducedSeconds, so it will trigger when the minute changes
-		setTimeout(notificationTimer, delayCalculator(this.second));
+		// Set the initial timeout, so it will trigger when the second or minute changes
+		setTimeout(notificationTimer, delayCalculator());
 
 		// Set locale.
 		moment.locale(globalThis.config.language);
@@ -170,27 +171,26 @@ Module.register("clock", {
 		 */
 		if (this.config.showSunTimes) {
 			const sunTimes = SunCalc.getTimes(now, this.config.lat, this.config.lon);
-			const isVisible = now.isBetween(sunTimes.sunrise, sunTimes.sunset);
+			// sunrise and sunset are null on days without one, e.g. during polar night and midnight sun
+			const hasRisen = sunTimes.sunrise === null || sunTimes.sunrise.getTime() <= now.valueOf();
+			const hasSet = sunTimes.sunset !== null && sunTimes.sunset.getTime() < now.valueOf();
+			const isVisible = !sunTimes.alwaysDown && hasRisen && !hasSet;
 			let sunWrapperInnerHTML = "";
 
 			if (this.config.showSunTimes !== "disableNextEvent") {
-				let nextEvent;
-				if (now.isBefore(sunTimes.sunrise)) {
-					nextEvent = sunTimes.sunrise;
-				} else if (now.isBefore(sunTimes.sunset)) {
-					nextEvent = sunTimes.sunset;
-				} else {
-					const tomorrowSunTimes = SunCalc.getTimes(now.clone().add(1, "day"), this.config.lat, this.config.lon);
-					nextEvent = tomorrowSunTimes.sunrise;
+				const tomorrowSunTimes = SunCalc.getTimes(now.clone().add(1, "day"), this.config.lat, this.config.lon);
+				const nextEvent = [sunTimes.sunrise, sunTimes.sunset, tomorrowSunTimes.sunrise, tomorrowSunTimes.sunset].find((event) => event !== null && event.getTime() > now.valueOf());
+				let untilNextEventString = "...";
+				if (nextEvent) {
+					const untilNextEvent = moment.duration(nextEvent.getTime() - now.valueOf());
+					untilNextEventString = `${Math.floor(untilNextEvent.asHours())}h ${untilNextEvent.minutes()}m`;
 				}
-				const untilNextEvent = moment.duration(moment(nextEvent).diff(now));
-				const untilNextEventString = `${untilNextEvent.hours()}h ${untilNextEvent.minutes()}m`;
 
 				sunWrapperInnerHTML = `<span class="${isVisible ? "bright" : ""}"><i class="fas fa-sun" aria-hidden="true"></i> ${untilNextEventString}</span>`;
 			}
 
-			sunWrapperInnerHTML += `<span><i class="fas fa-arrow-up" aria-hidden="true"></i> ${formatTime(this.config, sunTimes.sunrise)}</span>`
-			  + `<span><i class="fas fa-arrow-down" aria-hidden="true"></i> ${formatTime(this.config, sunTimes.sunset)}</span>`;
+			sunWrapperInnerHTML += `<span><i class="fas fa-arrow-up" aria-hidden="true"></i> ${sunTimes.sunrise ? formatTime(this.config, sunTimes.sunrise) : "..."}</span>`
+			  + `<span><i class="fas fa-arrow-down" aria-hidden="true"></i> ${sunTimes.sunset ? formatTime(this.config, sunTimes.sunset) : "..."}</span>`;
 
 			sunWrapper.innerHTML = sunWrapperInnerHTML;
 			digitalWrapper.appendChild(sunWrapper);
@@ -210,11 +210,12 @@ Module.register("clock", {
 				const nextMoonTimes = SunCalc.getMoonTimes(now.clone().add(1, "day"), this.config.lat, this.config.lon);
 				moonSet = nextMoonTimes.set;
 			}
-			const isVisible = now.isBetween(moonRise, moonSet) || moonTimes.alwaysUp === true;
+			// moonRise and moonSet can both be in the future while the moon that rose yesterday is still up
+			const isVisible = SunCalc.getMoonPosition(now.toDate(), this.config.lat, this.config.lon).altitude > 0 || moonTimes.alwaysUp === true;
 			const showFraction = ["both", "percent"].includes(this.config.showMoonTimes);
 			const showUnicode = ["both", "phase"].includes(this.config.showMoonTimes);
 			const illuminatedFractionString = `${Math.round(moonIllumination.fraction * 100)}%`;
-			const image = showUnicode ? [..."🌑🌒🌓🌔🌕🌖🌗🌘"][Math.floor(moonIllumination.phase * 8)] : "<i class=\"fas fa-moon\" aria-hidden=\"true\"></i>";
+			const image = showUnicode ? [..."🌑🌒🌓🌔🌕🌖🌗🌘"][Math.round(moonIllumination.phase * 8) % 8] : "<i class=\"fas fa-moon\" aria-hidden=\"true\"></i>";
 
 			moonWrapper.innerHTML
 				= `<span class="${isVisible ? "bright" : ""}">${image} ${showFraction ? illuminatedFractionString : ""}</span>`

@@ -1,5 +1,5 @@
-const helpers = require("../helpers/global-setup");
-const weatherHelper = require("../helpers/weather-setup");
+import * as helpers from "../helpers/global-setup.js";
+import * as weatherHelper from "../helpers/weather-setup.js";
 
 const CURRENT_WEATHER_CONFIG = "tests/configs/modules/weather/currentweather_default.js";
 const SUNRISE_DATE = "13 Jan 2019 00:30:00 GMT";

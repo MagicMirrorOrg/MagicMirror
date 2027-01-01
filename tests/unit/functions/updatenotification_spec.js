@@ -19,7 +19,8 @@ const createGitHelper = async (fsStatSyncMockRef, loggerMockRef, execGitSpyRef) 
 
 	vi.doMock("logger", () => loggerMockRef.current);
 
-	const defaults = await import("../../../js/defaults");
+	const defaultsModule = await import("../../../js/defaults.mjs");
+	const defaults = defaultsModule.default ?? defaultsModule;
 	const gitHelperModule = await import(`../../../${defaults.defaultModulesDir}/updatenotification/git_helper.js`);
 	const GitHelper = gitHelperModule.default || gitHelperModule;
 	const instance = new GitHelper();

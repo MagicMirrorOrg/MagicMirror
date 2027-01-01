@@ -49,6 +49,8 @@ const buildWeatherApiResponse = () => {
 						avghumidity: 81,
 						totalsnow_cm: 0.6,
 						totalprecip_mm: 2,
+						daily_chance_of_rain: 80,
+						daily_chance_of_snow: 20,
 						maxwind_kph: 22,
 						uv: 1,
 						condition: { code: 1183 }
@@ -68,6 +70,8 @@ const buildWeatherApiResponse = () => {
 							precip_mm: 0.5,
 							will_it_rain: 1,
 							will_it_snow: 0,
+							chance_of_rain: 75,
+							chance_of_snow: 25,
 							uv: 0
 						},
 						{
@@ -84,6 +88,8 @@ const buildWeatherApiResponse = () => {
 							precip_mm: 0.2,
 							will_it_rain: 0,
 							will_it_snow: 0,
+							chance_of_rain: 30,
+							chance_of_snow: 65,
 							uv: 0
 						},
 						{
@@ -100,6 +106,8 @@ const buildWeatherApiResponse = () => {
 							precip_mm: 0,
 							will_it_rain: 0,
 							will_it_snow: 0,
+							chance_of_rain: 10,
+							chance_of_snow: 0,
 							uv: 0
 						}
 					]
@@ -118,6 +126,8 @@ const buildWeatherApiResponse = () => {
 						avghumidity: 78,
 						totalsnow_cm: 0,
 						totalprecip_mm: 0.4,
+						daily_chance_of_rain: 35,
+						daily_chance_of_snow: 55,
 						maxwind_kph: 20,
 						uv: 2,
 						condition: { code: 1006 }
@@ -240,9 +250,85 @@ describe("WeatherAPIProvider", () => {
 			expect(result[0].minTemperature).toBe(-8);
 			expect(result[0].maxTemperature).toBe(-1);
 			expect(result[0].weatherType).toBe("day-sprinkle");
+			expect(result[0].precipitationProbability).toBe(80);
+			expect(result[1].precipitationProbability).toBe(55);
 			expect(result[0].uvIndex).toBe(1);
 			expect(result[0].sunrise).toBeInstanceOf(Date);
 			expect(result[0].sunset).toBeInstanceOf(Date);
+		});
+
+		it("keeps the local forecast date when the response also includes a UTC epoch", () => {
+			const provider = new WeatherAPIProvider({ apiKey: "test-key", type: "forecast" });
+			const data = buildWeatherApiResponse();
+			const secondDay = data.forecast.forecastday[1];
+			delete secondDay.date;
+			const onData = vi.fn();
+			provider.setCallbacks(onData, vi.fn());
+			vi.spyOn(provider, "_createJSONFetcher").mockImplementation((options, onResponse) => onResponse(data));
+
+			vi.stubEnv("TZ", "America/Toronto");
+			try {
+				provider.initialize();
+
+				const [days] = onData.mock.calls[0];
+				expect(days[0].date).toEqual(new Date(2100, 0, 1));
+				expect(days[0].date.toDateString()).toBe(days[0].sunrise.toDateString());
+				expect(days[1].date).toEqual(new Date(secondDay.date_epoch * 1000));
+			} finally {
+				vi.unstubAllEnvs();
+			}
+		});
+
+		it("should limit daily forecast entries using maxNumberOfDays instead of maxEntries", async () => {
+			const baseResponse = buildWeatherApiResponse();
+			const sevenDayResponse = {
+				...baseResponse,
+				forecast: {
+					forecastday: Array.from({ length: 7 }, (_, index) => ({
+						...baseResponse.forecast.forecastday[0],
+						date: `2100-01-0${index + 1}`,
+						date_epoch: 4102444800 + index * 86400
+					}))
+				}
+			};
+
+			server.use(
+				http.get(WEATHER_API_URL, () => HttpResponse.json(sevenDayResponse))
+			);
+
+			const sevenDayProvider = new WeatherAPIProvider({
+				lat: 43.65,
+				lon: -79.38,
+				apiKey: "test-key",
+				type: "forecast",
+				maxNumberOfDays: 7
+			});
+
+			const sevenDayResult = new Promise((resolve) => {
+				sevenDayProvider.setCallbacks(resolve, vi.fn());
+			});
+
+			await sevenDayProvider.initialize();
+			sevenDayProvider.start();
+
+			expect(await sevenDayResult).toHaveLength(7);
+
+			const threeDayProvider = new WeatherAPIProvider({
+				lat: 43.65,
+				lon: -79.38,
+				apiKey: "test-key",
+				type: "forecast",
+				maxNumberOfDays: 3
+			});
+
+			const threeDayResult = new Promise((resolve) => {
+				threeDayProvider.setCallbacks(resolve, vi.fn());
+			});
+
+			await threeDayProvider.initialize();
+			threeDayProvider.start();
+
+			expect(await threeDayResult).toHaveLength(3);
 		});
 	});
 
@@ -277,7 +363,7 @@ describe("WeatherAPIProvider", () => {
 			expect(result[0].windFromDirection).toBe(210);
 			expect(result[0].weatherType).toBe("night-sprinkle");
 			expect(result[0].uvIndex).toBe(0);
-			expect(result[0].precipitationProbability).toBe(50);
+			expect(result[0].precipitationProbability).toBe(75);
 		});
 	});
 

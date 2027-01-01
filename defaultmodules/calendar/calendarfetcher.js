@@ -1,7 +1,7 @@
-const ical = require("node-ical");
-const Log = require("logger");
-const CalendarFetcherUtils = require("./calendarfetcherutils");
-const HTTPFetcher = require("#http_fetcher");
+import { async as icalAsync } from "node-ical";
+import Log from "logger";
+import HTTPFetcher from "../../js/http_fetcher.mjs";
+import { CalendarFetcherUtils } from "./calendarfetcherutils.js";
 
 /**
  * CalendarFetcher - Fetches and parses iCal calendar data
@@ -20,13 +20,15 @@ class CalendarFetcher {
 	 * @param {object} auth - Authentication options {method: 'basic'|'bearer', user, pass}
 	 * @param {boolean} includePastEvents - Whether to include past events
 	 * @param {boolean} selfSignedCert - Whether to accept self-signed certificates
+	 * @param {string|string[]} hideEventsDeclinedBy - Attendee email address(es); events any of them declined are not shown
 	 */
-	constructor (url, reloadInterval, excludedEvents, maximumEntries, maximumNumberOfDays, auth, includePastEvents, selfSignedCert) {
+	constructor (url, reloadInterval, excludedEvents, maximumEntries, maximumNumberOfDays, auth, includePastEvents, selfSignedCert, hideEventsDeclinedBy = []) {
 		this.url = url;
 		this.excludedEvents = excludedEvents;
 		this.maximumEntries = maximumEntries;
 		this.maximumNumberOfDays = maximumNumberOfDays;
 		this.includePastEvents = includePastEvents;
+		this.hideEventsDeclinedBy = hideEventsDeclinedBy;
 
 		this.events = [];
 		this.lastFetch = null;
@@ -66,12 +68,13 @@ class CalendarFetcher {
 				maximumNumberOfDays: this.maximumNumberOfDays
 			});
 
-			const parsed = await ical.async.parseICS(filteredData);
+			const parsed = await icalAsync.parseICS(filteredData);
 
 			Log.debug(`Parsed iCal data from ${this.url} with ${Object.keys(parsed).length} entries.`);
 
 			this.events = CalendarFetcherUtils.filterEvents(parsed, {
 				excludedEvents: this.excludedEvents,
+				hideEventsDeclinedBy: this.hideEventsDeclinedBy,
 				includePastEvents: this.includePastEvents,
 				maximumEntries: this.maximumEntries,
 				maximumNumberOfDays: this.maximumNumberOfDays
@@ -115,6 +118,18 @@ class CalendarFetcher {
 	}
 
 	/**
+	 * Whether a fetch error is likely to resolve on its own while retries remain.
+	 * Network and server errors are retried with backoff; anything else (auth,
+	 * rate limiting, client or parse errors) needs attention right away.
+	 * @param {object} errorInfo error info emitted by the fetcher
+	 * @returns {boolean} true if the error should not be surfaced yet
+	 */
+	isTransientError (errorInfo) {
+		const retryable = errorInfo.errorType === "NETWORK_ERROR" || errorInfo.errorType === "SERVER_ERROR";
+		return retryable && errorInfo.retryCount < this.httpFetcher.maxRetries;
+	}
+
+	/**
 	 * Broadcasts the current events to listeners
 	 */
 	broadcastEvents () {
@@ -139,4 +154,4 @@ class CalendarFetcher {
 	}
 }
 
-module.exports = CalendarFetcher;
+export { CalendarFetcher };

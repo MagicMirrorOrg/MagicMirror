@@ -1,7 +1,11 @@
+import { Cron } from "croner";
+import moment from "moment";
+import defaults from "../../../../../js/defaults.mjs";
+
 describe("Compliments module", () => {
 	let complimentsModule;
 
-	beforeEach(() => {
+	beforeEach(async () => {
 		// Mock global dependencies
 		global.Module = {
 			register: vi.fn((name, moduleDefinition) => {
@@ -16,10 +20,7 @@ describe("Compliments module", () => {
 		global.Cron = vi.fn();
 
 		// Load the module
-		const defaults = require("../../../../../js/defaults");
-		require(`../../../../../${defaults.defaultModulesDir}/compliments/compliments`);
-
-		// Setup module instance
+		await import(`../../../../../${defaults.defaultModulesDir}/compliments/compliments.js`);
 		complimentsModule.config = { ...complimentsModule.defaults };
 		complimentsModule.name = "compliments";
 		complimentsModule.file = vi.fn((path) => `http://localhost:8080/${defaults.defaultModulesDir}/compliments/${path}`);
@@ -148,6 +149,96 @@ describe("Compliments module", () => {
 				expect(calledUrl).toBe("http://localhost:8080/defaultmodules/compliments/compliments.json");
 				expect(calledUrl).not.toContain("dummy=");
 			});
+		});
+	});
+
+	describe("start with an unavailable remoteFile", () => {
+		beforeEach(() => {
+			vi.useFakeTimers();
+			global.moment = moment;
+			complimentsModule.config.remoteFile = "http://example.com/compliments.json";
+			complimentsModule.updateDom = vi.fn();
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it.each([
+			["the request fails", () => Promise.reject(new Error("offline"))],
+			["the server returns an error", () => Promise.resolve({ ok: false, status: 503, statusText: "Service Unavailable" })],
+			["the file is not valid JSON", () => Promise.resolve({ ok: true, text: () => Promise.resolve("<html></html>") })]
+		])("should keep the configured compliments and keep updating when %s", async (reason, fetchMock) => {
+			global.fetch = vi.fn(fetchMock);
+
+			await complimentsModule.start();
+
+			expect(complimentsModule.config.compliments).toEqual(complimentsModule.defaults.compliments);
+			expect(complimentsModule.getRandomCompliment()).not.toBe("");
+
+			complimentsModule.updateDom.mockClear();
+			vi.advanceTimersByTime(complimentsModule.config.updateInterval + 60 * 1000);
+			expect(complimentsModule.updateDom).toHaveBeenCalled();
+		});
+
+		it("should use the remote compliments once a later refresh succeeds", async () => {
+			complimentsModule.config.remoteFileRefreshInterval = complimentsModule.refreshMinimumDelay;
+			global.window = {};
+			global.fetch = vi.fn()
+				.mockRejectedValueOnce(new Error("offline"))
+				.mockResolvedValue({ ok: true, text: () => Promise.resolve("{\"anytime\":[\"Remote compliment\"]}") });
+
+			await complimentsModule.start();
+			await vi.advanceTimersByTimeAsync(complimentsModule.refreshMinimumDelay);
+
+			expect(complimentsModule.compliments_new).toEqual({ anytime: ["Remote compliment"] });
+			delete global.window;
+		});
+	});
+
+	describe("complimentArray", () => {
+		beforeEach(() => {
+			global.moment = moment;
+			global.Cron = Cron;
+			vi.useFakeTimers();
+			// Wednesday, 8 January 2025, 08:00 local time
+			vi.setSystemTime(new Date(2025, 0, 8, 8, 0, 0));
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it.each([
+			"* 8 * * MON,WED,FRI",
+			"* 8 * * 1-3,5",
+			"* 8 1-3,8 * *",
+			"* 8 * JAN,JUL *"
+		])("should use a cron entry with a list of values: %s", (entry) => {
+			complimentsModule.config.compliments = { anytime: ["anytime"], [entry]: ["cron"] };
+
+			expect(complimentsModule.complimentArray()).toContain("cron");
+			expect(Log.error).not.toHaveBeenCalled();
+		});
+
+		it("should reject a cron entry with an empty list value", () => {
+			const entry = "* 8 * * MON,,FRI";
+			complimentsModule.config.compliments = { anytime: ["anytime"], [entry]: ["cron"] };
+
+			expect(complimentsModule.complimentArray()).not.toContain("cron");
+			expect(Log.error).toHaveBeenCalledWith(`[compliments] cron syntax invalid=${JSON.stringify(entry)}`);
+		});
+	});
+
+	describe("getRandomCompliment", () => {
+		it("should cycle through the compliments in order when random is false", () => {
+			complimentsModule.config.random = false;
+			complimentsModule.lastIndexUsed = -1;
+			complimentsModule.complimentArray = vi.fn(() => ["first", "second", "third"]);
+
+			const shown = Array.from({ length: 7 }, () => complimentsModule.getRandomCompliment());
+
+			expect(shown).toEqual(["first", "second", "third", "first", "second", "third", "first"]);
 		});
 	});
 });

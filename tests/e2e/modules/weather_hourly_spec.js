@@ -1,6 +1,6 @@
-const { expect } = require("playwright/test");
-const helpers = require("../helpers/global-setup");
-const weatherFunc = require("../helpers/weather-functions");
+import { expect } from "playwright/test";
+import * as helpers from "../helpers/global-setup.mjs";
+import * as weatherFunc from "../helpers/weather-functions.mjs";
 
 describe("Weather module: Weather Hourly Forecast", () => {
 	let page;
@@ -29,6 +29,26 @@ describe("Weather module: Weather Hourly Forecast", () => {
 				const secondCell = await page.locator(`.weather .weather-hourly-row:nth-child(2) ${column}`).boundingBox();
 				expect(firstCell.x).toBe(secondCell.x);
 			}
+		});
+
+		it("should declare one grid column for each hourly cell", async () => {
+			const hourly = page.locator(".weather .weather-hourly");
+			const layout = await hourly.evaluate((element) => ({
+				columnCount: Number.parseInt(getComputedStyle(element).getPropertyValue("--weather-columns"), 10),
+				cellCount: element.querySelectorAll(".weather-hourly-row:first-child > [role='cell']").length
+			}));
+
+			expect(layout.columnCount).toBe(layout.cellCount);
+		});
+
+		it("should fill the available module width", async () => {
+			const hourly = page.locator(".weather .weather-hourly");
+			const [hourlyWidth, contentWidth] = await hourly.evaluate((element) => [
+				element.getBoundingClientRect().width,
+				element.parentElement.getBoundingClientRect().width
+			]);
+
+			expect(Math.abs(hourlyWidth - contentWidth)).toBeLessThan(1);
 		});
 	});
 

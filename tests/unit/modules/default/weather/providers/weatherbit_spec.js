@@ -38,6 +38,21 @@ describe("WeatherbitProvider", () => {
 		WeatherbitProvider = module.default || module;
 	});
 
+	it.each([
+		["current", { data: [{ ...currentData.data[0], wind_dir: 0 }] }],
+		["hourly", { data: [{ ...forecastData.data[0], wind_dir: 0 }] }]
+	])("should preserve a north wind (0 degrees) in the %s weather", (type, data) => {
+		const provider = new WeatherbitProvider({ apiKey: "test-key", lat: 40.71, lon: -74.0, type });
+		const onData = vi.fn();
+		provider.setCallbacks(onData, vi.fn());
+		vi.spyOn(provider, "_createJSONFetcher").mockImplementation((options, onResponse) => onResponse(data));
+
+		provider.initialize();
+
+		const [weather] = onData.mock.calls[0];
+		expect((Array.isArray(weather) ? weather[0] : weather).windFromDirection).toBe(0);
+	});
+
 	describe("Constructor & Configuration", () => {
 		it("should set config values from params", () => {
 			const provider = new WeatherbitProvider({
@@ -186,6 +201,33 @@ describe("WeatherbitProvider", () => {
 			expect(day).toHaveProperty("maxTemperature");
 			expect(day).toHaveProperty("weatherType");
 			expect(day).toHaveProperty("precipitationProbability");
+		});
+
+		it("keeps the local forecast day for valid_date and legacy datetime responses", async () => {
+			const provider = new WeatherbitProvider({ apiKey: "test-key", type: "forecast" });
+			const dataPromise = new Promise((resolve, reject) => {
+				provider.setCallbacks(resolve, reject);
+			});
+
+			server.use(
+				http.get(WEATHERBIT_FORECAST_URL, () => HttpResponse.json({
+					data: [
+						{ ...forecastData.data[0], valid_date: "2026-03-08", datetime: undefined },
+						{ ...forecastData.data[1], valid_date: undefined, datetime: "2026-03-09" }
+					]
+				}))
+			);
+
+			vi.stubEnv("TZ", "America/New_York");
+			try {
+				provider.initialize();
+				provider.start();
+				const days = await dataPromise;
+				expect(days.map((day) => day.date)).toEqual([new Date(2026, 2, 8), new Date(2026, 2, 9)]);
+			} finally {
+				provider.stop();
+				vi.unstubAllEnvs();
+			}
 		});
 	});
 

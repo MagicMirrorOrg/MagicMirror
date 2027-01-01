@@ -75,7 +75,7 @@ Module.register("weather", {
 	getScripts () {
 		// Only load client-side dependencies for rendering
 		// All providers run server-side via node_helper
-		const resArr = ["moment.js", "weatherutils.js", "weatherobject.js", "suncalc.js"];
+		const resArr = ["moment.js", "weatherutils.mjs", "weatherobject.mjs", "suncalc.js"];
 		this.config.themeCustomScripts.forEach((element) => {
 			resArr.push(`${this.getThemeDir()}${element}`);
 		});
@@ -98,13 +98,6 @@ Module.register("weather", {
 	start () {
 		moment.locale(this.config.lang);
 
-		if (this.config.useKmh) {
-			Log.warn("[weather] Deprecation warning: Your are using the deprecated config values 'useKmh'. Please switch to windUnits!");
-			this.windUnits = "kmh";
-		} else if (this.config.useBeaufort) {
-			Log.warn("[weather] Deprecation warning: Your are using the deprecated config values 'useBeaufort'. Please switch to windUnits!");
-			this.windUnits = "beaufort";
-		}
 		if (typeof this.config.showHumidity === "boolean") {
 			Log.warn("[weather] Deprecation warning: Please consider updating showHumidity to the new style (config string).");
 			this.config.showHumidity = this.config.showHumidity ? "wind" : "none";
@@ -153,7 +146,9 @@ Module.register("weather", {
 				}
 			}
 		} else if (notification === "INDOOR_TEMPERATURE") {
-			this.indoorTemperature = this.roundValue(payload);
+			// Keep the exact value, it is rounded after the unit conversion
+			const indoorTemperature = parseFloat(payload);
+			this.indoorTemperature = Number.isNaN(indoorTemperature) ? null : indoorTemperature;
 			this.updateDom(300);
 		} else if (notification === "INDOOR_HUMIDITY") {
 			this.indoorHumidity = this.roundValue(payload);
@@ -191,6 +186,9 @@ Module.register("weather", {
 		if (!data) {
 			return;
 		}
+
+		// Some providers learn the location from the first weather response.
+		this.fetchedLocationName = payload.locationName ?? this.fetchedLocationName;
 
 		// Convert plain objects to WeatherObject instances
 		switch (type) {
@@ -260,11 +258,20 @@ Module.register("weather", {
 
 		const hourlyData = hourlySourceData?.filter(keepByConfiguredIncrement);
 
+		const isHourly = this.config.type.toLowerCase() === "hourly";
+		let columnCount = isHourly ? 3 : 4;
+
+		if (this.config.showUVIndex) columnCount++;
+		if (isHourly && this.config.showHumidity !== "none") columnCount++;
+		if (this.config.showPrecipitationAmount) columnCount++;
+		if (this.config.showPrecipitationProbability) columnCount++;
+
 		return {
 			config: this.config,
 			current: this.currentWeatherObject,
 			forecast: this.weatherForecastArray,
 			hourly: hourlyData,
+			columnCount,
 			indoor: {
 				humidity: this.indoorHumidity,
 				temperature: this.indoorTemperature
@@ -284,7 +291,7 @@ Module.register("weather", {
 		const currentWeather = this.currentWeatherObject;
 
 		if (currentWeather) {
-			this.sendNotification("CURRENTWEATHER_TYPE", { type: currentWeather.weatherType?.replace("-", "_") });
+			this.sendNotification("CURRENTWEATHER_TYPE", { type: currentWeather.weatherType?.replaceAll("-", "_") });
 		}
 
 		const notificationPayload = {
@@ -323,7 +330,8 @@ Module.register("weather", {
 		if (roundValue === "NaN") {
 			return "";
 		}
-		return roundValue === "-0" ? 0 : roundValue;
+		// Avoid a negative zero like "-0" or "-0.0"
+		return Number(roundValue) === 0 ? roundValue.replace("-", "") : roundValue;
 	},
 
 	addFilters () {
@@ -339,7 +347,8 @@ Module.register("weather", {
 			(value, type, valueUnit) => {
 				let formattedValue;
 				if (type === "temperature") {
-					if (value === null || value === undefined) {
+					// Custom themes may pass "" for a missing value, when they use roundValue first
+					if (value === null || value === undefined || value === "") {
 						formattedValue = "";
 					} else {
 						formattedValue = `${this.roundValue(WeatherUtils.convertTemp(value, this.config.tempUnits))}°`;

@@ -26,8 +26,6 @@ Module.register("compliments", {
 	lastIndexUsed: -1,
 	// Set currentweather from module
 	currentWeatherType: "",
-	cron_regex: /^(((\d+,)+\d+|((\d+|[*])[/]\d+|((JAN|FEB|APR|MA[RY]|JU[LN]|AUG|SEP|OCT|NOV|DEC)(-(JAN|FEB|APR|MA[RY]|JU[LN]|AUG|SEP|OCT|NOV|DEC))?))|(\d+-\d+)|\d+(-\d+)?[/]\d+(-\d+)?|\d+|[*]|(MON|TUE|WED|THU|FRI|SAT|SUN)(-(MON|TUE|WED|THU|FRI|SAT|SUN))?) ?){5}$/i,
-	date_regex: "[1-9.][0-9.][0-9.]{2}-([0][1-9]|[1][0-2])-([1-2][0-9]|[0][1-9]|[3][0-1])",
 	pre_defined_types: ["anytime", "morning", "afternoon", "evening"],
 	// Define required scripts.
 	getScripts () {
@@ -41,21 +39,21 @@ Module.register("compliments", {
 		this.lastComplimentIndex = -1;
 
 		if (this.config.remoteFile !== null) {
-			const response = await this.loadComplimentFile();
-			this.config.compliments = JSON.parse(response);
-			this.updateDom();
+			const remoteCompliments = await this.loadRemoteCompliments();
+			// Keep the configured compliments if the file is unavailable, e.g. when the network is not up yet
+			if (remoteCompliments) {
+				this.config.compliments = remoteCompliments;
+				this.updateDom();
+			}
 			if (this.config.remoteFileRefreshInterval !== 0) {
 				if ((this.config.remoteFileRefreshInterval >= this.refreshMinimumDelay) || window.mmTestMode === "true") {
-					setInterval(async () => {
-						const response = await this.loadComplimentFile();
-						if (response) {
-							this.compliments_new = JSON.parse(response);
+					const refreshRemoteCompliments = async () => {
+						const remoteCompliments = await this.loadRemoteCompliments();
+						if (remoteCompliments) {
+							this.compliments_new = remoteCompliments;
 						}
-						else {
-							Log.error(`[compliments] ${this.name} remoteFile refresh failed`);
-						}
-					},
-					this.config.remoteFileRefreshInterval);
+					};
+					setInterval(refreshRemoteCompliments, this.config.remoteFileRefreshInterval);
 				} else {
 					Log.error(`[compliments] ${this.name} remoteFileRefreshInterval less than minimum`);
 				}
@@ -72,12 +70,13 @@ Module.register("compliments", {
 			}
 		}
 		// Schedule update timer. sync to the minute start (if needed), so minute based events happen on the minute start
-		setTimeout(() => {
-			setInterval(() => {
-				this.updateDom(this.config.fadeSpeed);
-			}, this.config.updateInterval);
-		},
-		minute_sync_delay);
+		const updateCompliments = () => {
+			this.updateDom(this.config.fadeSpeed);
+		};
+		const startUpdateInterval = () => {
+			setInterval(updateCompliments, this.config.updateInterval);
+		};
+		setTimeout(startUpdateInterval, minute_sync_delay);
 	},
 
 	// check to see if this entry could be a cron entry which contains spaces
@@ -175,14 +174,15 @@ Module.register("compliments", {
 		for (const entry of temp_list) {
 			// check if this could be a cron type entry
 			if (this.isCronEntry(entry)) {
-				// make sure the regex is valid
-				if (new RegExp(this.cron_regex).test(entry)) {
+				try {
 					// check if we are in the time range for the cron entry
 					if (this.getSecondsUntilNextCronRun(entry, now.set("seconds", 0).toDate()) <= 1) {
 						// if so, use its notice entries
 						Array.prototype.push.apply(date_compliments, this.config.compliments[entry]);
 					}
-				} else Log.error(`[compliments] cron syntax invalid=${JSON.stringify(entry)}`);
+				} catch {
+					Log.error(`[compliments] cron syntax invalid=${JSON.stringify(entry)}`);
+				}
 			} else if (new RegExp(entry).test(date)) {
 				Array.prototype.push.apply(date_compliments, this.config.compliments[entry]);
 			}
@@ -237,6 +237,24 @@ Module.register("compliments", {
 	},
 
 	/**
+	 * Load and parse the remote compliments file.
+	 * @returns {Promise<object|null>} The compliments, or null if the file is unavailable or not valid JSON
+	 */
+	async loadRemoteCompliments () {
+		const response = await this.loadComplimentFile();
+		try {
+			const compliments = JSON.parse(response);
+			if (compliments) {
+				return compliments;
+			}
+		} catch (error) {
+			Log.error(`[compliments] Invalid JSON in remoteFile: ${error.message}`);
+		}
+		Log.error("[compliments] Could not load remoteFile, keeping the current compliments");
+		return null;
+	},
+
+	/**
 	 * Retrieve a random compliment.
 	 * @returns {string} a compliment
 	 */
@@ -251,8 +269,9 @@ Module.register("compliments", {
 			index = this.randomIndex(compliments);
 		} else {
 			// no, sequential
-			// if doing sequential, don't fall off the end
-			index = this.lastIndexUsed >= compliments.length - 1 ? 0 : ++this.lastIndexUsed;
+			// if doing sequential, don't fall off the end, wrap around to the first one
+			this.lastIndexUsed = this.lastIndexUsed >= compliments.length - 1 ? 0 : this.lastIndexUsed + 1;
+			index = this.lastIndexUsed;
 		}
 
 		return compliments[index] || "";

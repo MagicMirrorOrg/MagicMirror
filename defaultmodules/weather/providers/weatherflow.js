@@ -1,6 +1,6 @@
-const Log = require("logger");
-const { convertKmhToMs } = require("../provider-utils");
-const WeatherProvider = require("../weatherprovider");
+import Log from "logger";
+import { convertKmhToMs } from "../provider-utils.js";
+import WeatherProvider from "../weatherprovider.js";
 
 /**
  * WeatherFlow weather provider
@@ -17,6 +17,10 @@ class WeatherFlowProvider extends WeatherProvider {
 		this.config = config;
 	}
 
+	/**
+	 * Initializes the fetcher after validating the API token and station ID.
+	 * @returns {void}
+	 */
 	initialize () {
 		if (!this.config.token || this.config.token === "YOUR_API_TOKEN_HERE") {
 			Log.error("[weatherflow] No API token configured. Get one at https://tempestwx.com/");
@@ -253,4 +257,4 @@ class WeatherFlowProvider extends WeatherProvider {
 
 }
 
-module.exports = WeatherFlowProvider;
+export default WeatherFlowProvider;

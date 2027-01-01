@@ -1,9 +1,9 @@
-const defaults = require("../../../../../js/defaults");
+import moment from "moment-timezone";
+import { getTimes } from "suncalc";
+import WeatherObject from "../../../../../defaultmodules/weather/weatherobject.mjs";
 
-const WeatherObject = require(`../../../../../${defaults.defaultModulesDir}/weather/weatherobject`);
-
-global.moment = require("moment-timezone");
-global.SunCalc = require("suncalc");
+globalThis.moment = moment;
+globalThis.SunCalc = { getTimes };
 
 describe("WeatherObject", () => {
 	let originalTimeZone;
@@ -42,6 +42,36 @@ describe("WeatherObject", () => {
 	it("should return an already defined feelsLike info", () => {
 		weatherobject.feelsLikeTemp = "feelsLikeTempValue";
 		expect(weatherobject.feelsLike()).toBe("feelsLikeTempValue");
+	});
+
+	it("should preserve a provider's zero feels-like temperature", () => {
+		const current = Object.assign(new WeatherObject(), {
+			temperature: 12,
+			windSpeed: 0,
+			humidity: 50,
+			feelsLikeTemp: 0
+		});
+		expect(current.feelsLike()).toBe(0);
+	});
+
+	it.each([null, undefined, NaN])("should calculate a fallback for %s", (feelsLikeTemp) => {
+		const current = Object.assign(new WeatherObject(), {
+			temperature: 12,
+			windSpeed: 0,
+			humidity: 50,
+			feelsLikeTemp
+		});
+		expect(current.feelsLike()).toBeCloseTo(11.741);
+	});
+
+	it.each([[0, "N"], [220, "SW"], [350, "N"]])("should convert the wind direction %s to %s", (windFromDirection, expected) => {
+		const current = Object.assign(new WeatherObject(), { windFromDirection });
+		expect(current.cardinalWindDirection()).toBe(expected);
+	});
+
+	it.each([null, undefined])("should not return a cardinal direction for the wind direction %s", (windFromDirection) => {
+		const current = Object.assign(new WeatherObject(), { windFromDirection });
+		expect(current.cardinalWindDirection()).toBeNull();
 	});
 
 	afterAll(() => {

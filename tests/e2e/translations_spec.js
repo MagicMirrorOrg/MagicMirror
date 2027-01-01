@@ -1,14 +1,16 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const { pathToFileURL } = require("node:url");
-const helmet = require("helmet");
-const express = require("express");
-const translations = require("../../translations/translations");
-const {
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import helmet from "helmet";
+import express from "express";
+import "../../translations/translations.js";
+import {
 	setupTranslationTestEnvironment,
 	TRANSLATOR_MODULE_URL,
 	resetTranslatorState
-} = require("../utils/translation_test_environment");
+} from "../utils/translation_test_environment.mjs";
+
+const { translations } = globalThis;
 
 /**
  * Create a fresh Translator state for each test.
@@ -31,7 +33,7 @@ describe("translations", () => {
 			res.header("Access-Control-Allow-Origin", "*");
 			next();
 		});
-		app.use("/translations", express.static(path.join(__dirname, "..", "..", "translations")));
+		app.use("/translations", express.static(path.join(import.meta.dirname, "..", "..", "translations")));
 
 		server = app.listen(3000);
 	});
@@ -68,7 +70,7 @@ describe("translations", () => {
 			// module.js and translator.js are ES modules that read these globals at call time.
 			Translator = await getFreshTranslator();
 
-			const modulePath = pathToFileURL(path.join(__dirname, "..", "..", "js", "module.js")).href;
+			const modulePath = pathToFileURL(path.join(import.meta.dirname, "..", "..", "js", "module.js")).href;
 			({ Module } = await import(modulePath));
 		});
 
@@ -95,6 +97,59 @@ describe("translations", () => {
 
 			expect(loadSpy.mock.calls).toHaveLength(2);
 			expect(loadSpy).toHaveBeenCalledWith(MMM, "translations/de.json", false);
+			expect(loadSpy).toHaveBeenCalledWith(MMM, "translations/en.json", true);
+		});
+
+		it("should load the base language if the region has no translation", async () => {
+			config.language = "de-CH";
+			const loadSpy = vi.spyOn(Translator, "load").mockResolvedValue(null);
+
+			Module.register("name", { getTranslations: () => translations });
+			const MMM = Module.create("name");
+
+			await MMM.loadTranslations();
+
+			expect(loadSpy.mock.calls).toHaveLength(2);
+			expect(loadSpy).toHaveBeenCalledWith(MMM, "translations/de.json", false);
+			expect(loadSpy).toHaveBeenCalledWith(MMM, "translations/en.json", true);
+			expect(config.language).toBe("de-CH");
+		});
+
+		it("should prefer the exact language over the base language", async () => {
+			config.language = "pt-BR";
+			const loadSpy = vi.spyOn(Translator, "load").mockResolvedValue(null);
+
+			Module.register("name", { getTranslations: () => translations });
+			const MMM = Module.create("name");
+
+			await MMM.loadTranslations();
+
+			expect(loadSpy).toHaveBeenCalledWith(MMM, "translations/pt-br.json", false);
+		});
+
+		it("should load the English file once for en-gb", async () => {
+			config.language = "en-gb";
+			const loadSpy = vi.spyOn(Translator, "load").mockResolvedValue(null);
+
+			Module.register("name", { getTranslations: () => translations });
+			const MMM = Module.create("name");
+
+			await MMM.loadTranslations();
+
+			expect(loadSpy.mock.calls).toHaveLength(1);
+			expect(loadSpy).toHaveBeenCalledWith(MMM, "translations/en.json", false);
+		});
+
+		it("should load only the fallback file if the module doesn't have the base language", async () => {
+			config.language = "de-ch";
+			const loadSpy = vi.spyOn(Translator, "load").mockResolvedValue(null);
+
+			Module.register("name", { getTranslations: () => ({ en: "translations/en.json", fr: "translations/fr.json" }) });
+			const MMM = Module.create("name");
+
+			await MMM.loadTranslations();
+
+			expect(loadSpy.mock.calls).toHaveLength(1);
 			expect(loadSpy).toHaveBeenCalledWith(MMM, "translations/en.json", true);
 		});
 
@@ -163,7 +218,7 @@ describe("translations", () => {
 			tr: ["DAYBEFOREYESTERDAY"]
 		};
 
-		// Function to initialize JSDOM and load translations
+		// Initialize the translation test environment and load translations
 		const initializeTranslationDOM = async (language) => {
 			const Translator = await getFreshTranslator();
 			await Translator.load(mmm, translations[language], false);

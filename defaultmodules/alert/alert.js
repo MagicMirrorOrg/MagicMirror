@@ -2,6 +2,8 @@
 
 Module.register("alert", {
 	alerts: {},
+	// Last alert requested by each sender, until its template is rendered
+	pendingAlerts: {},
 
 	defaults: {
 		effect: "slide", // scale|slide|genie|jelly|flip|bouncyflip|exploader
@@ -65,34 +67,43 @@ Module.register("alert", {
 			this.hideAlert(sender, false);
 		}
 
+		this.pendingAlerts[sender.name] = alert;
+		const message = await this.renderMessage(alert.templateName || "alert", alert);
+
+		// The alert was hidden or replaced while rendering
+		if (this.pendingAlerts[sender.name] !== alert) {
+			return;
+		}
+		delete this.pendingAlerts[sender.name];
+
 		// Add overlay
 		if (!Object.keys(this.alerts).length) {
 			this.toggleBlur(true);
 		}
 
-		const message = await this.renderMessage(alert.templateName || "alert", alert);
-
-		// Store alert in this.alerts
-		this.alerts[sender.name] = new NotificationFx({
+		const notification = new NotificationFx({
 			message,
 			effect: this.config.alert_effect,
 			ttl: alert.timer,
-			onClose: () => this.hideAlert(sender),
+			onClose: () => {
+				// Called with a delay, the sender may have a newer alert by then
+				if (this.alerts[sender.name] === notification) {
+					this.hideAlert(sender);
+				}
+			},
 			boxClassName: "ns-alert"
 		});
 
-		// Show alert
-		this.alerts[sender.name].show();
+		// Store alert in this.alerts
+		this.alerts[sender.name] = notification;
 
-		// Add timer to dismiss alert and overlay
-		if (alert.timer) {
-			setTimeout(() => {
-				this.hideAlert(sender);
-			}, alert.timer);
-		}
+		// Show alert
+		notification.show();
 	},
 
 	hideAlert (sender, close = true) {
+		delete this.pendingAlerts[sender.name];
+
 		// Dismiss alert and remove from this.alerts
 		if (this.alerts[sender.name]) {
 			this.alerts[sender.name].dismiss(close);

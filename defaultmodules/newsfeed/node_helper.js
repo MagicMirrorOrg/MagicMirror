@@ -1,23 +1,46 @@
-const dns = require("node:dns");
-const ipaddr = require("ipaddr.js");
-const undici = require("undici");
-const NodeHelper = require("node_helper");
-const Log = require("logger");
-const NewsfeedFetcher = require("./newsfeedfetcher");
+import dns from "node:dns";
+import ipaddr from "ipaddr.js";
+import undici from "undici";
+import NodeHelper from "node_helper";
+import Log from "logger";
+import { getConfiguredModuleEntries } from "../../js/module_config.mjs";
+import NewsfeedFetcher from "./newsfeedfetcher.js";
 
-module.exports = NodeHelper.create({
+const DEFAULT_FEED = { url: "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml", encoding: "UTF-8" };
+
+export default NodeHelper.create({
 	// Override start method.
 	start () {
 		Log.log(`Starting node helper for: ${this.name}`);
-		this.fetchers = [];
+		this.fetchers = new Map();
+		this.feeds = new Map();
+	},
+
+	/**
+	 * Returns server-side feeds matched to their browser-visible module and feed IDs.
+	 * @returns {{ feedId: string, feed: object, config: object }[]} Configured feed entries.
+	 */
+	getConfiguredFeeds () {
+		const urlsByModule = new Map();
+		return getConfiguredModuleEntries(this.name, "feeds", [DEFAULT_FEED]).flatMap(({ entryId, moduleIndex, entry, config }) => {
+			if (!entry || typeof entry !== "object") return [];
+			if (!urlsByModule.has(moduleIndex)) urlsByModule.set(moduleIndex, new Set());
+			const urls = urlsByModule.get(moduleIndex);
+			if (urls.has(entry.url)) return [];
+			urls.add(entry.url);
+			return [{ feedId: entryId, feed: entry, config }];
+		});
 	},
 
 	// Override socketNotificationReceived received.
 	socketNotificationReceived (notification, payload) {
-		if (notification === "ADD_FEED") {
-			this.createFetcher(payload.feed, payload.config);
-		} else if (notification === "CHECK_ARTICLE_URL") {
-			this.checkArticleUrl(payload.url);
+		if (notification === "GET_FEEDS") {
+			for (const { feedId, feed, config } of this.getConfiguredFeeds()) {
+				if (!this.feeds.has(feedId)) this.createFetcher(feed, config, feedId);
+			}
+			this.broadcastFeeds();
+		} else if (notification === "CHECK_ARTICLE_URL" && typeof payload === "string") {
+			this.checkArticleUrl(payload);
 		}
 	},
 
@@ -81,46 +104,50 @@ module.exports = NodeHelper.create({
 	 * Otherwise it reuses the existing one.
 	 * @param {object} feed The feed object
 	 * @param {object} config The configuration object
+	 * @param {string} feedId The public feed identifier
 	 */
-	createFetcher (feed, config) {
+	createFetcher (feed, config, feedId) {
 		const url = feed.url || "";
+		if (typeof url !== "string") {
+			this.sendSocketNotification("NEWSFEED_ERROR", { error_type: "MODULE_ERROR_MALFORMED_URL" });
+			return;
+		}
 		const encoding = feed.encoding || "UTF-8";
 		const reloadInterval = feed.reloadInterval || config.reloadInterval || 5 * 60 * 1000;
-		const useCorsProxy = feed.useCorsProxy ?? true;
 
 		try {
 			new URL(url);
-		} catch (error) {
-			Log.error("Error: Malformed newsfeed url: ", url, error);
+		} catch {
+			Log.error(`Error: Malformed newsfeed URL for ${feedId}`);
 			this.sendSocketNotification("NEWSFEED_ERROR", { error_type: "MODULE_ERROR_MALFORMED_URL" });
 			return;
 		}
 
-		let fetcher;
-		if (typeof this.fetchers[url] === "undefined") {
-			Log.log(`Create new newsfetcher for url: ${url} - Interval: ${reloadInterval}`);
-			fetcher = new NewsfeedFetcher(url, reloadInterval, encoding, config.logFeedWarnings, useCorsProxy, config.allowedBasicHtmlTags);
+		const existingFetcher = this.fetchers.get(url);
+		let fetcher = existingFetcher;
+		if (!fetcher) {
+			Log.log(`Create new newsfetcher for ${feedId} - Interval: ${reloadInterval}`);
+			fetcher = new NewsfeedFetcher(url, reloadInterval, encoding, config.logFeedWarnings, config.allowedBasicHtmlTags);
 
 			fetcher.onReceive(() => {
 				this.broadcastFeeds();
 			});
 
 			fetcher.onError((fetcher, errorInfo) => {
-				Log.error("Error: Could not fetch newsfeed: ", fetcher.url, errorInfo.message || errorInfo);
+				Log.error(`Error: Could not fetch newsfeed ${feedId}: `, errorInfo.translationKey);
 				this.sendSocketNotification("NEWSFEED_ERROR", {
 					error_type: errorInfo.translationKey
 				});
 			});
 
-			this.fetchers[url] = fetcher;
+			this.fetchers.set(url, fetcher);
 		} else {
-			Log.log(`Use existing newsfetcher for url: ${url}`);
-			fetcher = this.fetchers[url];
+			Log.log(`Use existing newsfetcher for ${feedId}`);
 			fetcher.setReloadInterval(reloadInterval);
-			fetcher.broadcastItems();
 		}
 
-		fetcher.startFetch();
+		this.feeds.set(feedId, fetcher);
+		if (!existingFetcher) fetcher.startFetch();
 	},
 
 	/**
@@ -129,8 +156,8 @@ module.exports = NodeHelper.create({
 	 */
 	broadcastFeeds () {
 		const feeds = {};
-		for (const url in this.fetchers) {
-			feeds[url] = this.fetchers[url].items;
+		for (const [feedId, fetcher] of this.feeds) {
+			feeds[feedId] = fetcher.items;
 		}
 		this.sendSocketNotification("NEWS_ITEMS", feeds);
 	}

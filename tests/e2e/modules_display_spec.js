@@ -1,5 +1,5 @@
-const { expect } = require("playwright/test");
-const helpers = require("./helpers/global-setup");
+import { expect } from "playwright/test";
+import * as helpers from "./helpers/global-setup.mjs";
 
 describe("Display of modules", () => {
 	let page;

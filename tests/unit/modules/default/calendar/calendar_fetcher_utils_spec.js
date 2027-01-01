@@ -1,10 +1,7 @@
-global.moment = require("moment-timezone");
-
-const ical = require("node-ical");
-const moment = require("moment-timezone");
-const defaults = require("../../../../../js/defaults");
-
-const CalendarFetcherUtils = require(`../../../../../${defaults.defaultModulesDir}/calendar/calendarfetcherutils`);
+import { describe, expect, it } from "vitest";
+import { parseICS } from "node-ical";
+import moment from "moment-timezone";
+import { CalendarFetcherUtils } from "../../../../../defaultmodules/calendar/calendarfetcherutils.js";
 
 describe("Calendar fetcher utils test", () => {
 	const defaultConfig = {
@@ -114,7 +111,7 @@ describe("Calendar fetcher utils test", () => {
 		});
 
 		it("should return the correct times when recurring events pass through daylight saving time", () => {
-			const data = ical.parseICS(`BEGIN:VEVENT
+			const data = parseICS(`BEGIN:VEVENT
 DTSTART;TZID=Europe/Amsterdam:20250311T090000
 DTEND;TZID=Europe/Amsterdam:20250311T091500
 RRULE:FREQ=WEEKLY;BYDAY=FR,MO,TH,TU,WE,SA,SU
@@ -148,7 +145,7 @@ END:VEVENT`);
 		});
 
 		it("should return the correct moments based on the timezone given", () => {
-			const data = ical.parseICS(`BEGIN:VEVENT
+			const data = parseICS(`BEGIN:VEVENT
 DTSTART;TZID=Europe/Amsterdam:20250311T090000
 DTEND;TZID=Europe/Amsterdam:20250311T091500
 RRULE:FREQ=WEEKLY;BYDAY=FR,MO,TH,TU,WE,SA,SU
@@ -170,7 +167,7 @@ END:VEVENT`);
 		it("should return correct day-of-week for full-day recurring events across DST transitions", () => {
 			// Test case for GitHub issue #3976: recurring full-day events showing on wrong day
 			// This happens when DST transitions change the UTC offset between occurrences
-			const data = ical.parseICS(`BEGIN:VCALENDAR
+			const data = parseICS(`BEGIN:VCALENDAR
 BEGIN:VEVENT
 DTSTART;VALUE=DATE:20251027
 DTEND;VALUE=DATE:20251028
@@ -210,7 +207,7 @@ END:VCALENDAR`);
 			// Facebook birthday calendars use DTSTART with the actual birth year (e.g. 1990),
 			// which previously caused rrule.js to return the wrong year occurrence.
 			// With rrule-temporal this works correctly without any special-casing.
-			const data = ical.parseICS(`BEGIN:VCALENDAR
+			const data = parseICS(`BEGIN:VCALENDAR
 BEGIN:VEVENT
 DTSTART;VALUE=DATE:19900215
 RRULE:FREQ=YEARLY
@@ -277,7 +274,7 @@ END:VCALENDAR`);
 			// node-ical creates DATE-only events with the local Date constructor: new Date(year, month, day).
 			// getFullYear() on a locally-constructed date always returns the correct calendar year
 			// regardless of the server's UTC offset — guard against regressions that switch to getUTCFullYear().
-			const data = ical.parseICS(`BEGIN:VCALENDAR
+			const data = parseICS(`BEGIN:VCALENDAR
 BEGIN:VEVENT
 DTSTART;VALUE=DATE:19900101
 DTEND;VALUE=DATE:19900102
@@ -324,7 +321,7 @@ END:VCALENDAR`);
 	describe("expandRecurringEvent", () => {
 		it("should extend end to end-of-day when event has no DTEND", () => {
 			// node-ical sets end === start when DTEND is absent; our code extends to endOf("day")
-			const data = ical.parseICS(`BEGIN:VCALENDAR
+			const data = parseICS(`BEGIN:VCALENDAR
 BEGIN:VEVENT
 DTSTART:20260222T100000Z
 UID:no-end-test@test
@@ -340,7 +337,7 @@ END:VCALENDAR`);
 
 		it("should apply RECURRENCE-ID overrides (moved single occurrence)", () => {
 			// A weekly event on Mondays at 10:00, but the second occurrence is moved to Tuesday 14:00
-			const data = ical.parseICS(`BEGIN:VCALENDAR
+			const data = parseICS(`BEGIN:VCALENDAR
 BEGIN:VEVENT
 DTSTART;TZID=Europe/Berlin:20260302T100000
 DTEND;TZID=Europe/Berlin:20260302T110000
@@ -379,7 +376,7 @@ END:VCALENDAR`);
 
 		it("should handle events with DURATION instead of DTEND", () => {
 			// RFC 5545 allows DURATION as alternative to DTEND
-			const data = ical.parseICS(`BEGIN:VCALENDAR
+			const data = parseICS(`BEGIN:VCALENDAR
 BEGIN:VEVENT
 DTSTART:20260315T090000Z
 DURATION:PT1H30M
@@ -401,7 +398,7 @@ END:VCALENDAR`);
 		});
 
 		it("should handle recurring events with DURATION instead of DTEND", () => {
-			const data = ical.parseICS(`BEGIN:VCALENDAR
+			const data = parseICS(`BEGIN:VCALENDAR
 BEGIN:VEVENT
 DTSTART;TZID=Europe/Berlin:20260301T080000
 DURATION:PT45M
@@ -453,6 +450,137 @@ END:VCALENDAR`);
 			// expandRecurringEvent propagates errors instead of swallowing them.
 			const event = { type: "VEVENT", start: new Date(), end: new Date(), summary: "Broken Event", rrule: {} };
 			expect(() => CalendarFetcherUtils.expandRecurringEvent(event, moment(), moment().add(1, "days"))).toThrow(TypeError);
+		});
+	});
+
+	describe("isDeclinedBy", () => {
+		const declined = (address) => ({ params: { PARTSTAT: "DECLINED", CN: address }, val: `mailto:${address}` });
+		const accepted = (address) => ({ params: { PARTSTAT: "ACCEPTED", CN: address }, val: `mailto:${address}` });
+
+		it("should return false when no addresses are configured", () => {
+			expect(CalendarFetcherUtils.isDeclinedBy({ attendee: declined("me@example.com") }, [])).toBe(false);
+			expect(CalendarFetcherUtils.isDeclinedBy({ attendee: declined("me@example.com") }, undefined)).toBe(false);
+		});
+
+		it("should return false when the event has no attendees", () => {
+			expect(CalendarFetcherUtils.isDeclinedBy({}, ["me@example.com"])).toBe(false);
+		});
+
+		it("should match a single attendee object (node-ical returns one object, not an array, for one ATTENDEE)", () => {
+			expect(CalendarFetcherUtils.isDeclinedBy({ attendee: declined("me@example.com") }, ["me@example.com"])).toBe(true);
+		});
+
+		it("should match within an attendee array, ignoring case and the mailto: prefix", () => {
+			const event = { attendee: [accepted("other@example.com"), { params: { PARTSTAT: "DECLINED" }, val: "MAILTO:Me@Example.com" }] };
+			expect(CalendarFetcherUtils.isDeclinedBy(event, ["me@example.com"])).toBe(true);
+		});
+
+		it("should accept a single address as a string", () => {
+			expect(CalendarFetcherUtils.isDeclinedBy({ attendee: declined("me@example.com") }, "me@example.com")).toBe(true);
+		});
+
+		it("should use the EMAIL parameter when the value is not a mailto address", () => {
+			const event = { attendee: { params: { PARTSTAT: "DECLINED", EMAIL: "me@example.com" }, val: "urn:uuid:1234" } };
+			expect(CalendarFetcherUtils.isDeclinedBy(event, ["me@example.com"])).toBe(true);
+		});
+
+		it("should not match when only another attendee declined", () => {
+			const event = { attendee: [accepted("me@example.com"), declined("other@example.com")] };
+			expect(CalendarFetcherUtils.isDeclinedBy(event, ["me@example.com"])).toBe(false);
+		});
+
+		it("should not match an attendee who has not declined", () => {
+			expect(CalendarFetcherUtils.isDeclinedBy({ attendee: accepted("me@example.com") }, ["me@example.com"])).toBe(false);
+		});
+	});
+
+	describe("filterEvents with hideEventsDeclinedBy", () => {
+		// A daily series starting tomorrow; the second occurrence is overridden and declined by me@example.com.
+		const tomorrow = moment().add(1, "days").startOf("day").add(10, "hours");
+		const fmt = (m) => m.clone().utc().format("YYYYMMDDTHHmmss[Z]");
+		const ics = (seriesPartstat) => [
+			"BEGIN:VCALENDAR",
+			"BEGIN:VEVENT",
+			`DTSTART:${fmt(tomorrow)}`,
+			`DTEND:${fmt(tomorrow.clone().add(1, "hours"))}`,
+			"RRULE:FREQ=DAILY;COUNT=3",
+			"UID:declined-series@test",
+			"SUMMARY:Daily Sync",
+			`ATTENDEE;PARTSTAT=${seriesPartstat};CN=me@example.com:mailto:me@example.com`,
+			"ATTENDEE;PARTSTAT=ACCEPTED;CN=other@example.com:mailto:other@example.com",
+			"END:VEVENT",
+			"BEGIN:VEVENT",
+			`DTSTART:${fmt(tomorrow.clone().add(1, "days"))}`,
+			`DTEND:${fmt(tomorrow.clone().add(1, "days").add(1, "hours"))}`,
+			`RECURRENCE-ID:${fmt(tomorrow.clone().add(1, "days"))}`,
+			"UID:declined-series@test",
+			"SUMMARY:Daily Sync",
+			"ATTENDEE;PARTSTAT=DECLINED;CN=me@example.com:mailto:me@example.com",
+			"ATTENDEE;PARTSTAT=ACCEPTED;CN=other@example.com:mailto:other@example.com",
+			"END:VEVENT",
+			"END:VCALENDAR"
+		].join("\r\n");
+
+		it("should show declined events when the option is not set", () => {
+			const result = CalendarFetcherUtils.filterEvents(parseICS(ics("ACCEPTED")), defaultConfig);
+			expect(result).toHaveLength(3);
+		});
+
+		it("should hide only the single occurrence that was declined", () => {
+			const result = CalendarFetcherUtils.filterEvents(parseICS(ics("ACCEPTED")), { ...defaultConfig, hideEventsDeclinedBy: ["me@example.com"] });
+			expect(result).toHaveLength(2);
+			expect(result.map((event) => moment(Number(event.startDate)).format("YYYY-MM-DD"))).toEqual([
+				tomorrow.format("YYYY-MM-DD"),
+				tomorrow.clone().add(2, "days").format("YYYY-MM-DD")
+			]);
+		});
+
+		it("should hide every occurrence when the whole series was declined", () => {
+			const result = CalendarFetcherUtils.filterEvents(parseICS(ics("DECLINED")), { ...defaultConfig, hideEventsDeclinedBy: "me@example.com" });
+			expect(result).toHaveLength(0);
+		});
+
+		it("should keep events declined by someone not listed", () => {
+			const result = CalendarFetcherUtils.filterEvents(parseICS(ics("ACCEPTED")), { ...defaultConfig, hideEventsDeclinedBy: ["other@example.com"] });
+			expect(result).toHaveLength(3);
+		});
+	});
+
+	describe("filterEvents with excludedEvents and a renamed occurrence", () => {
+		// A daily series starting tomorrow; the second occurrence has its own title.
+		const tomorrow = moment().add(1, "days").startOf("day").add(10, "hours");
+		const fmt = (m) => m.clone().utc().format("YYYYMMDDTHHmmss[Z]");
+		const ics = [
+			"BEGIN:VCALENDAR",
+			"BEGIN:VEVENT",
+			`DTSTART:${fmt(tomorrow)}`,
+			`DTEND:${fmt(tomorrow.clone().add(1, "hours"))}`,
+			"RRULE:FREQ=DAILY;COUNT=3",
+			"UID:renamed-occurrence@test",
+			"SUMMARY:Work shift",
+			"END:VEVENT",
+			"BEGIN:VEVENT",
+			`DTSTART:${fmt(tomorrow.clone().add(1, "days"))}`,
+			`DTEND:${fmt(tomorrow.clone().add(1, "days").add(1, "hours"))}`,
+			`RECURRENCE-ID:${fmt(tomorrow.clone().add(1, "days"))}`,
+			"UID:renamed-occurrence@test",
+			"SUMMARY:Dentist",
+			"END:VEVENT",
+			"END:VCALENDAR"
+		].join("\r\n");
+		const getTitles = (excludedEvents) => CalendarFetcherUtils.filterEvents(parseICS(ics), { ...defaultConfig, excludedEvents }).map((event) => event.title);
+
+		it("should exclude only the occurrence whose own title matches", () => {
+			expect(getTitles(["Dentist"])).toEqual(["Work shift", "Work shift"]);
+		});
+
+		it("should keep a renamed occurrence of an excluded series", () => {
+			expect(getTitles(["Work shift"])).toEqual(["Dentist"]);
+		});
+
+		it("should apply 'until' to the title of the occurrence", () => {
+			expect(getTitles([{ filterBy: "Dentist", until: "1 hour" }])).toEqual(["Work shift", "Work shift"]);
+			expect(getTitles([{ filterBy: "Work shift", until: "1 hour" }])).toEqual(["Dentist"]);
 		});
 	});
 
@@ -528,7 +656,7 @@ END:VCALENDAR`);
 		const yearConfig = { ...defaultConfig, maximumNumberOfDays: 365 };
 
 		const buildEvent = (rrule, dtstart = "20231002", dtend = "20231003") => {
-			return ical.parseICS(`BEGIN:VCALENDAR
+			return parseICS(`BEGIN:VCALENDAR
 BEGIN:VEVENT
 DTSTART;VALUE=DATE:${dtstart}
 DTEND;VALUE=DATE:${dtend}

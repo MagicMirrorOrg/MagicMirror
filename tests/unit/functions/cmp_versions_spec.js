@@ -1,5 +1,5 @@
-const path = require("node:path");
-const { pathToFileURL } = require("node:url");
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 describe("Test function cmpVersions in js/module.js", () => {
 	let cmp;
@@ -37,7 +37,7 @@ describe("Test function cmpVersions in js/module.js", () => {
 			}
 		};
 
-		const modulePath = pathToFileURL(path.join(__dirname, "..", "..", "..", "js", "module.js")).href;
+		const modulePath = pathToFileURL(path.join(import.meta.dirname, "..", "..", "..", "js", "module.js")).href;
 		const loaded = await import(`${modulePath}?test=${Date.now()}`);
 		cmp = loaded.cmpVersions;
 	});

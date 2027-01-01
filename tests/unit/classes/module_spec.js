@@ -1,5 +1,5 @@
-const path = require("node:path");
-const { pathToFileURL } = require("node:url");
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 describe("File js/module (cloneObject)", () => {
 	describe("Test function cloneObject", () => {
@@ -39,7 +39,7 @@ describe("File js/module (cloneObject)", () => {
 				}
 			};
 
-			const modulePath = pathToFileURL(path.join(__dirname, "..", "..", "..", "js", "module.js")).href;
+			const modulePath = pathToFileURL(path.join(import.meta.dirname, "..", "..", "..", "js", "module.js")).href;
 			const loaded = await import(`${modulePath}?test=${Date.now()}`);
 
 			clone = loaded.cloneObject;

@@ -1,5 +1,5 @@
-import "../defaultmodules/defaultmodules.js";
-import "./vendor.js";
+import "../defaultmodules/defaultmodules.mjs";
+import "./vendor.mjs";
 
 /* Module state */
 
@@ -21,15 +21,10 @@ const getEnvVarsFromConfig = () => {
 
 /**
  * Retrieve object of env variables.
- * @returns {object} with key: values as assembled in js/server_functions.js
+ * @returns {object} with key: values as assembled in js/server_functions.mjs
  */
 const getEnvVars = async () => {
-	// In test mode, skip server fetch and use config values directly
-	if (typeof process !== "undefined" && process.env && process.env.mmTestMode === "true") {
-		return getEnvVarsFromConfig();
-	}
-
-	// In production, fetch env vars from server
+	// fetch env vars from server, for tests too!
 	try {
 		const res = await fetch(new URL("env", `${location.origin}${globalThis.config.basePath}`));
 		return JSON.parse(await res.text());
@@ -80,7 +75,7 @@ const startModules = async () => {
  * @returns {object[]} module data as configured in config
  */
 const getAllModules = () => {
-	const AllModules = globalThis.config.modules.filter((module) => (module.module !== undefined) && (MM.getAvailableModulePositions.indexOf(module.position) > -1 || typeof (module.position) === "undefined"));
+	const AllModules = globalThis.config.modules.filter((module) => (module.module !== undefined) && (globalThis.config.modulePositions.indexOf(module.position) > -1 || typeof (module.position) === "undefined"));
 	return AllModules;
 };
 
@@ -102,11 +97,11 @@ const getModuleData = async () => {
 
 		if (globalThis.defaultModules.indexOf(moduleName) !== -1) {
 			const defaultModuleFolder = `${envVars.defaultModulesDir}/${module}`;
-			if (window.name !== "jsdom") {
+			if (window.mmTestMode !== "true") {
 				moduleFolder = defaultModuleFolder;
 			} else {
 				// running in test mode, allow defaultModules placed under moduleDir for testing
-				if (envVars.modulesDir === "modules") {
+				if (envVars.modulesDir === "modules" || envVars.modulesDir === "tests/mocks") {
 					moduleFolder = defaultModuleFolder;
 				}
 			}
@@ -239,7 +234,7 @@ const loadFile = (fileName) => {
 					resolve();
 				};
 				stylesheet.onerror = () => {
-					Log.error("Error on loading stylesheet:", fileName);
+					Log.error(`Could not load stylesheet '${fileName}'.`);
 					stylesheet.remove();
 					resolve();
 				};
@@ -260,7 +255,11 @@ export const loadModules = async () => {
 
 	// Load all modules
 	for (const module of moduleData) {
-		await loadModule(module);
+		try {
+			await loadModule(module);
+		} catch (error) {
+			Log.error(`Error when loading module ${module.name}:`, error);
+		}
 	}
 
 	// Load custom.css
@@ -274,33 +273,27 @@ export const loadModules = async () => {
 
 /**
  * Load a file (script or stylesheet).
- * Prevent double loading and search for files defined in js/vendor.js.
+ * Prevent double loading and search for files defined in js/vendor.mjs.
  * @param {string} fileName Path of the file we want to load.
  * @param {Module} module The module that calls the loadFile function.
  * @returns {Promise} resolved when the file is loaded
  */
 export const loadFileForModule = (fileName, module) => {
-	if (loadedFiles.indexOf(fileName.toLowerCase()) !== -1) {
-		Log.log(`File already loaded: ${fileName}`);
+	let filePath;
+	if (fileName.includes("/")) {
+		// This is an absolute or relative path.
+		filePath = fileName;
+	} else {
+		// Use the location defined in js/vendor.mjs, otherwise the module path.
+		filePath = globalThis.vendor[fileName] ?? module.file(fileName);
+	}
+
+	// Compare the paths, because different modules can have files with the same name.
+	if (loadedFiles.includes(filePath.toLowerCase())) {
+		Log.log(`File already loaded: ${filePath}`);
 		return Promise.resolve();
 	}
 
-	if (fileName.indexOf("http://") === 0 || fileName.indexOf("https://") === 0 || fileName.indexOf("/") !== -1) {
-		// This is an absolute or relative path.
-		// Load it and then return.
-		loadedFiles.push(fileName.toLowerCase());
-		return loadFile(fileName);
-	}
-
-	if (globalThis.vendor[fileName] !== undefined) {
-		// This file is defined in js/vendor.js.
-		// Load it from its location.
-		loadedFiles.push(fileName.toLowerCase());
-		return loadFile(`${globalThis.vendor[fileName]}`);
-	}
-
-	// File not loaded yet.
-	// Load it based on the module path.
-	loadedFiles.push(fileName.toLowerCase());
-	return loadFile(module.file(fileName));
+	loadedFiles.push(filePath.toLowerCase());
+	return loadFile(filePath);
 };

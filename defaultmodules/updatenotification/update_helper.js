@@ -1,45 +1,24 @@
-const Exec = require("node:child_process").exec;
-const Spawn = require("node:child_process").spawn;
+import { exec, spawn } from "node:child_process";
+import { promisify } from "node:util";
+import Log from "../../js/logger.mjs";
 
-const Log = require("logger");
+const execAsync = promisify(exec);
 
-/*
- * class Updater
- * Allow to self updating 3rd party modules from command defined in config
+/**
+ * Updates third-party modules from commands defined in the configuration.
  *
- * [constructor] read value in config:
- * updates: [ // array of modules update commands
- *		{
- *			<module name>: <update command>
- *		},
- * 	{
- * 		...
- * 	}
- * ],
- * updateTimeout: 2 * 60 * 1000, // max update duration
- * updateAutorestart: false // autoRestart MM when update done ?
- *
- * [main command]: parse(<Array of modules>):
- * parse if module update is needed
- * --> Apply ONLY one update (first of the module list)
- * --> auto-restart MagicMirror or wait manual restart by user
- * return array with modules update state information for `updatenotification` module displayer information
- * [
- *		{
- *			name = <module-name>, // name of the module
- *			updateCommand = <update command>, // update command (if found)
- *			inProgress = <boolean>, // an update if in progress for this module
- *			error = <boolean>, // an error if detected when updating
- *			updated = <boolean>, // updated successfully
- *			needRestart = <boolean> // manual restart of MagicMirror is required by user
- *		},
- *		{
- *			...
- * 		}
- * ]
+ * Pending updates run one after another. Each update result reports whether the
+ * update succeeded and whether MagicMirror needs to be restarted. A module is
+ * updated at most once per MagicMirror run, also when its update failed.
  */
-
 class Updater {
+
+	/**
+	 * @param {object} config Update configuration.
+	 * @param {Array<object>} config.updates Configured update commands.
+	 * @param {number} config.updateTimeout Maximum update duration in milliseconds.
+	 * @param {boolean} config.updateAutorestart Whether to restart after an update.
+	 */
 	constructor (config) {
 		this.updates = config.updates;
 		this.timeout = config.updateTimeout;
@@ -47,141 +26,198 @@ class Updater {
 		this.moduleList = {};
 		this.updating = false;
 		this.version = global.version;
-		this.root_path = global.root_path;
+		this.rootPath = global.root_path;
 		Log.info("Updater Class Loaded!");
 	}
 
-	// [main command] parse if module update is needed
+	/**
+	 * Parse modules and apply all available updates one after another.
+	 * @param {Array<{module: string}>} modules Modules that may have updates.
+	 * @returns {Promise<Array<object>>} The current update state for each module.
+	 */
 	async parse (modules) {
-		var parser = modules.map(async (module) => {
-			if (this.moduleList[module.module] === undefined) {
-				this.moduleList[module.module] = {};
-				this.moduleList[module.module].name = module.module;
-				this.moduleList[module.module].updateCommand = await this.applyCommand(module.module);
-				this.moduleList[module.module].inProgress = false;
-				this.moduleList[module.module].error = null;
-				this.moduleList[module.module].updated = false;
-				this.moduleList[module.module].needRestart = false;
-			}
-			if (!this.moduleList[module.module].inProgress) {
-				if (!this.updating) {
-					if (!this.moduleList[module.module].updateCommand) {
-						this.updating = false;
-					} else {
-						this.updating = true;
-						this.moduleList[module.module].inProgress = true;
-						Object.assign(this.moduleList[module.module], await this.updateProcess(this.moduleList[module.module]));
-					}
+		if (this.updating) {
+			Log.debug("Update run already in progress, skipping this check.");
+			return Object.values(this.moduleList);
+		}
+
+		this.updating = true;
+		let updatedCount = 0;
+		try {
+			for (const module of modules) {
+				if (await this.processModule(module)) {
+					updatedCount++;
 				}
 			}
-		});
+		} finally {
+			this.updating = false;
+		}
 
-		await Promise.all(parser);
+		if (updatedCount && this.autoRestart) {
+			Log.info(`${updatedCount} module(s) updated.`);
+			setTimeout(() => this.nodeRestart(), 3000);
+		}
+
 		const updater = Object.values(this.moduleList);
 		Log.debug("Update Result:", updater);
 		return updater;
 	}
 
-	/*
-	 *  module updater with his proper command
-	 *  return object as result
-	 * {
-	 * 	error: <boolean>, // if error detected
-	 * 	updated: <boolean>, // if updated successfully
-	 * 	needRestart: <boolean> // if magicmirror restart required
-	 * };
+	/**
+	 * Initialize and process one module update.
+	 * @param {{module: string}} module Module to process.
+	 * @returns {Promise<boolean>} Whether the module was updated successfully.
 	 */
-	updateProcess (module) {
+	async processModule (module) {
+		const moduleState = await this.getModuleState(module);
+		if (!moduleState.updateCommand || moduleState.updated || moduleState.error) {
+			return false;
+		}
+
+		moduleState.inProgress = true;
+		try {
+			Object.assign(moduleState, await this.updateProcess(moduleState));
+		} finally {
+			moduleState.inProgress = false;
+		}
+		return moduleState.updated;
+	}
+
+	/**
+	 * Return the cached state for a module, creating it when necessary.
+	 * @param {{module: string}} module Module to initialize.
+	 * @returns {Promise<object>} Cached module update state.
+	 */
+	async getModuleState (module) {
+		if (!(module.module in this.moduleList)) {
+			this.moduleList[module.module] = {
+				name: module.module,
+				updateCommand: await this.applyCommand(module.module),
+				inProgress: false,
+				error: null,
+				updated: false,
+				needRestart: false
+			};
+		}
+
+		return this.moduleList[module.module];
+	}
+
+	/**
+	 * Run the update command for a module and return its update state.
+	 * @param {{name: string, updateCommand: string|null}} module Module to update.
+	 * @returns {Promise<object>} The update result.
+	 */
+	async updateProcess (module) {
 		const Result = {
 			error: false,
 			updated: false,
 			needRestart: false
 		};
-		let Command = null;
-		const Path = `${this.root_path}/modules/`;
-		const modulePath = Path + module.name;
+		const Command = module.updateCommand;
+		const Path = `${this.rootPath}/modules/`,
+			modulePath = Path + module.name;
 
-		if (module.updateCommand) {
-			Command = module.updateCommand;
-		} else {
+		if (!Command) {
 			Log.warn(`Update of ${module.name} is not supported.`);
 			return Result;
 		}
 		Log.info(`Updating ${module.name}...`);
 
-		return new Promise((resolve) => {
-			Exec(Command, { cwd: modulePath, timeout: this.timeout }, (error, stdout) => {
-				if (error) {
-					Log.error(`exec error: ${error}`);
-					Result.error = true;
-				} else {
-					Log.info(`Update logs of ${module.name}: ${stdout}`);
-					Result.updated = true;
-					if (this.autoRestart) {
-						Log.info("Update done");
-						setTimeout(() => this.nodeRestart(), 3000);
-					} else {
-						Log.info("Update done, don't forget to restart MagicMirror!");
-						Result.needRestart = true;
-					}
-				}
-				resolve(Result);
-			});
-		});
+		let stdout;
+		try {
+			({ stdout } = await execAsync(Command, { cwd: modulePath, timeout: this.timeout }));
+		} catch (error) {
+			Log.error(`exec error: ${error}`);
+			Result.error = true;
+			return Result;
+		}
+
+		this.handleUpdateSuccess(module, Result, stdout);
+		return Result;
 	}
 
 	/**
-	 * Restart the current MagicMirror process after a successful auto-update.
-	 * Under PM2 just exit and let PM2 respawn — spawning a child here would
-	 * race against PM2 and cause an EADDRINUSE conflict (see issue #4165).
-	 * Standalone: spawn a detached clone of the current process, then exit.
+	 * Apply the successful update result. The automatic restart is scheduled by
+	 * parse() once all pending updates are done.
+	 * @param {{name: string}} module Updated module.
+	 * @param {{updated: boolean, needRestart: boolean}} result Result to update.
+	 * @param {string} stdout Update command output.
+	 * @returns {void}
+	 */
+	handleUpdateSuccess (module, result, stdout) {
+		Log.info(`Update logs of ${module.name}: ${stdout}`);
+		result.updated = true;
+		if (this.autoRestart) {
+			Log.info("Update done");
+		} else {
+			Log.info("Update done, don't forget to restart MagicMirror!");
+			result.needRestart = true;
+		}
+	}
+
+	/**
+	 * Restart MagicMirror after a successful automatic update.
+	 * Under PM2, exit and let PM2 respawn the process to avoid EADDRINUSE.
+	 * @returns {void}
 	 */
 	nodeRestart () {
 		Log.info("Restarting MagicMirror...");
 
-		const isManagedByPm2 = process.env.pm_id !== undefined;
+		const isManagedByPm2 = typeof process.env.pm_id !== "undefined";
 		if (isManagedByPm2) {
 			Log.info("Running under PM2 — exiting for PM2 to respawn.");
 			process.exit(0);
 			return;
 		}
 
-		this._spawnDetachedSelf();
+		this.#spawnDetachedSelf();
 		process.exit();
 	}
 
 	/**
-	 * Spawn a detached clone of the current Node process (same binary + argv),
-	 * wired to the parent's stdout/stderr.
+	 * Spawn a detached clone of the current Node process with inherited output.
+	 * @returns {void}
 	 */
-	_spawnDetachedSelf () {
-		const nodeBinary = process.argv[0];
+	#spawnDetachedSelf () {
+		const [nodeBinary] = process.argv;
 		const nodeArgs = process.argv.slice(1);
 		const spawnOptions = {
-			cwd: this.root_path,
+			cwd: this.rootPath,
 			detached: true,
 			stdio: ["ignore", process.stdout, process.stderr]
 		};
 
-		const child = Spawn(nodeBinary, nodeArgs, spawnOptions);
+		const child = spawn(nodeBinary, nodeArgs, spawnOptions);
 		child.unref();
 	}
 
-	// check if module is MagicMirror
-	isMagicMirror (module) {
-		if (module === "MagicMirror") return true;
-		return false;
+	/**
+	 * Check whether the given module is MagicMirror itself.
+	 * @param {string} module Module name.
+	 * @returns {boolean} Whether the name refers to MagicMirror.
+	 */
+	static isMagicMirror (module) {
+		return module === "MagicMirror";
 	}
 
-	// search update module command
+	/**
+	 * Find the configured update command for a module.
+	 * @param {string} module Module name.
+	 * @returns {string|null} The configured command, if one exists.
+	 */
 	applyCommand (module) {
-		if (this.isMagicMirror(module.module) || !this.updates.length) return null;
+		if (Updater.isMagicMirror(module) || !this.updates.length) {
+			return null;
+		}
 		let command = null;
 		this.updates.forEach((updater) => {
-			if (updater[module]) command = updater[module];
+			if (updater[module]) {
+				command = updater[module];
+			}
 		});
 		return command;
 	}
 }
 
-module.exports = Updater;
+export default Updater;

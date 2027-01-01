@@ -1,11 +1,16 @@
-const Log = require("logger");
-const WeatherProvider = require("../weatherprovider");
+import Log from "logger";
+import WeatherProvider from "../weatherprovider.js";
 
 /**
- * Weatherbit weather provider
+ * Provides weather data from the Weatherbit API.
  * See: https://www.weatherbit.io/
  */
 class WeatherbitProvider extends WeatherProvider {
+
+	/**
+	 * Creates a Weatherbit provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 		this.config = {
@@ -19,6 +24,10 @@ class WeatherbitProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Initializes the fetcher after validating the API key.
+	 * @returns {void}
+	 */
 	initialize () {
 		if (!this.config.apiKey || this.config.apiKey === "YOUR_API_KEY_HERE") {
 			Log.error("[weatherbit] No API key configured");
@@ -34,6 +43,10 @@ class WeatherbitProvider extends WeatherProvider {
 		this.#initializeFetcher();
 	}
 
+	/**
+	 * Initializes the JSON fetcher for the selected weather type.
+	 * @returns {void}
+	 */
 	#initializeFetcher () {
 		const url = this.#getUrl();
 
@@ -47,11 +60,19 @@ class WeatherbitProvider extends WeatherProvider {
 		}, (data) => this.#handleResponse(data));
 	}
 
+	/**
+	 * Builds the Weatherbit API URL.
+	 * @returns {string} The API URL.
+	 */
 	#getUrl () {
 		const endpoint = this.#getWeatherEndpoint();
 		return `${this.config.apiBase}${endpoint}?lat=${this.config.lat}&lon=${this.config.lon}&units=M&key=${this.config.apiKey}`;
 	}
 
+	/**
+	 * Gets the API endpoint for the configured weather type.
+	 * @returns {string} The Weatherbit endpoint path.
+	 */
 	#getWeatherEndpoint () {
 		switch (this.config.type) {
 			case "hourly":
@@ -65,6 +86,11 @@ class WeatherbitProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Processes an API response for the configured weather type.
+	 * @param {object} data The Weatherbit API response.
+	 * @returns {void}
+	 */
 	#handleResponse (data) {
 		if (!data || !data.data || data.data.length === 0) {
 			Log.error("[weatherbit] No usable data received");
@@ -100,6 +126,11 @@ class WeatherbitProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Converts current Weatherbit data into a weather object.
+	 * @param {object} data The Weatherbit API response.
+	 * @returns {object|null} The normalized weather object, or null if incomplete.
+	 */
 	#generateCurrent (data) {
 		if (!data.data[0] || typeof data.data[0].temp === "undefined") {
 			return null;
@@ -112,7 +143,7 @@ class WeatherbitProvider extends WeatherProvider {
 			temperature: parseFloat(current.temp),
 			humidity: parseFloat(current.rh),
 			windSpeed: parseFloat(current.wind_spd),
-			windFromDirection: current.wind_dir || null,
+			windFromDirection: current.wind_dir ?? null,
 			weatherType: this.#convertWeatherType(current.weather.icon),
 			sunrise: null,
 			sunset: null
@@ -136,12 +167,18 @@ class WeatherbitProvider extends WeatherProvider {
 		return weather;
 	}
 
+	/**
+	 * Converts Weatherbit forecast data into daily weather objects.
+	 * @param {object} data The Weatherbit API response.
+	 * @returns {object[]} Normalized daily weather objects.
+	 */
 	#generateDaily (data) {
 		const days = [];
 
 		for (const forecast of data.data) {
 			days.push({
-				date: new Date(forecast.datetime),
+				// A date-only string parses as UTC and can display as the previous day.
+				date: new Date(`${forecast.valid_date ?? forecast.datetime}T00:00:00`),
 				minTemperature: forecast.min_temp !== undefined ? parseFloat(forecast.min_temp) : null,
 				maxTemperature: forecast.max_temp !== undefined ? parseFloat(forecast.max_temp) : null,
 				precipitationAmount: forecast.precip !== undefined ? parseFloat(forecast.precip) : 0,
@@ -153,6 +190,11 @@ class WeatherbitProvider extends WeatherProvider {
 		return days;
 	}
 
+	/**
+	 * Converts Weatherbit forecast data into hourly weather objects.
+	 * @param {object} data The Weatherbit API response.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	#generateHourly (data) {
 		const hours = [];
 
@@ -163,7 +205,7 @@ class WeatherbitProvider extends WeatherProvider {
 				precipitationAmount: forecast.precip !== undefined ? parseFloat(forecast.precip) : 0,
 				precipitationProbability: forecast.pop !== undefined ? parseFloat(forecast.pop) : null,
 				windSpeed: forecast.wind_spd !== undefined ? parseFloat(forecast.wind_spd) : null,
-				windFromDirection: forecast.wind_dir || null,
+				windFromDirection: forecast.wind_dir ?? null,
 				weatherType: this.#convertWeatherType(forecast.weather.icon)
 			});
 		}
@@ -250,4 +292,4 @@ class WeatherbitProvider extends WeatherProvider {
 
 }
 
-module.exports = WeatherbitProvider;
+export default WeatherbitProvider;

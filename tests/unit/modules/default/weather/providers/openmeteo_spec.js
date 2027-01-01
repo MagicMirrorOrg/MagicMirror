@@ -111,6 +111,7 @@ describe("OpenMeteoProvider", () => {
 			const params = url.searchParams;
 
 			expect(params.get("forecast_days")).toBe("6"); // 5 days + 1
+			expect(params.get("daily").split(",")).toContain("precipitation_probability_max");
 			expect(params.has("start_date")).toBe(false);
 			expect(params.has("end_date")).toBe(false);
 		});
@@ -220,6 +221,7 @@ describe("OpenMeteoProvider", () => {
 			expect(firstDay.minTemperature).toBe(-9.2);
 			expect(firstDay.maxTemperature).toBe(-0.2);
 			expect(firstDay.temperature).toBeCloseTo(-4.7, 0); // (-0.2+-9.2)/2
+			expect(firstDay.precipitationProbability).toBe(25);
 
 			expect(firstDay.sunrise).toBeInstanceOf(Date);
 			expect(firstDay.sunset).toBeInstanceOf(Date);
@@ -251,6 +253,43 @@ describe("OpenMeteoProvider", () => {
 			expect(result[0].rain).toBeNull();
 			// precipitation_sum has value 0.0 in mock data
 			expect(result[0].precipitationAmount).toBe(0.0);
+		});
+	});
+
+	describe("Weather Icons", () => {
+		it.each([
+			[3, "cloudy", "cloudy"], // overcast
+			[55, "rain", "rain"], // dense drizzle
+			[65, "rain", "rain"], // heavy rain
+			[67, "rain-mix", "rain-mix"], // heavy freezing rain
+			[75, "snow", "snow"], // heavy snow
+			[82, "day-rain", "night-rain"], // violent rain showers
+			[95, "day-thunderstorm", "night-thunderstorm"], // thunderstorm
+			[96, "day-sleet-storm", "night-sleet-storm"], // thunderstorm with slight hail
+			[97, "day-thunderstorm", "night-thunderstorm"], // heavy thunderstorm
+			[99, "day-sleet-storm", "night-sleet-storm"] // thunderstorm with heavy hail
+		])("should show weather code %i as %s by day and %s by night", async (weathercode, dayIcon, nightIcon) => {
+			const provider = new OpenMeteoProvider({ lat: 48.14, lon: 11.58, type: "current" });
+
+			const getWeatherType = async (time) => {
+				const dataPromise = new Promise((resolve, reject) => {
+					provider.setCallbacks(resolve, reject);
+				});
+				server.use(
+					http.get("https://api.open-meteo.com/v1/forecast*", () => {
+						return HttpResponse.json({ ...currentData, current_weather: { ...currentData.current_weather, time, weathercode } });
+					})
+				);
+				await provider.initialize();
+				provider.start();
+				const { weatherType } = await dataPromise;
+				provider.stop();
+				return weatherType;
+			};
+
+			const { sunrise, sunset } = currentData.daily;
+			expect(await getWeatherType(sunrise[0] + 3600)).toBe(dayIcon);
+			expect(await getWeatherType(sunset[0] + 3600)).toBe(nightIcon);
 		});
 	});
 

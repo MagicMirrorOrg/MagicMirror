@@ -1,4 +1,17 @@
-import {defineConfig} from "vitest/config";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+
+// MagicMirror aliases that js/alias-resolver.mjs provides at runtime.
+const alias = [
+	{
+		find: "logger",
+		replacement: fileURLToPath(new URL("./js/logger.mjs", import.meta.url))
+	},
+	{
+		find: "node_helper",
+		replacement: fileURLToPath(new URL("./js/node_helper.mjs", import.meta.url))
+	}
+];
 
 /*
  * Sequential execution keeps our shared test server stable:
@@ -40,15 +53,13 @@ export default defineConfig({
 		// Projects with specific configurations per test type
 		projects: [
 			{
+				resolve: { alias },
 				test: {
 					name: "unit",
 					globals: true,
 					environment: "node",
 					setupFiles: ["./tests/utils/vitest-setup.js"],
-					include: [
-						"tests/unit/**/*_spec.js",
-						"tests/unit/defaultmodules/calendar/calendar_fetcher_utils_bad_rrule.js"
-					],
+					include: ["tests/unit/**/*_spec.{js,mjs}"],
 					testTimeout: 20000,
 					hookTimeout: 10000
 				}
@@ -58,6 +69,8 @@ export default defineConfig({
 					name: "e2e",
 					globals: true,
 					environment: "node",
+					// app.mjs must run natively, not inside Vite's module loader.
+					server: { deps: { external: [/tests\/e2e\/helpers\//] } },
 					setupFiles: ["./tests/utils/vitest-setup.js"],
 					include: ["tests/e2e/**/*_spec.js"],
 					testTimeout: 60000,
@@ -80,12 +93,13 @@ export default defineConfig({
 		// Coverage configuration
 		coverage: {
 			provider: "v8",
+			autoAttachSubprocess: true,
 			reporter: ["lcov", "text"],
 			include: [
-				"clientonly/**/*.js",
-				"js/**/*.js",
-				"defaultmodules/**/*.js",
-				"serveronly/**/*.js"
+				"clientonly/**/*.{js,mjs}",
+				"js/**/*.{js,mjs}",
+				"defaultmodules/**/*.{js,mjs}",
+				"serveronly/**/*.{js,mjs}"
 			],
 			exclude: [
 				"**/node_modules/**",

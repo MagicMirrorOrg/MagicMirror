@@ -1,7 +1,15 @@
-const Log = require("logger");
-const WeatherProvider = require("../weatherprovider");
+import Log from "logger";
+import WeatherProvider from "../weatherprovider.js";
 
+/**
+ * Provides weather data from the Pirate Weather API.
+ */
 class PirateweatherProvider extends WeatherProvider {
+
+	/**
+	 * Creates a Pirate Weather provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 		this.config = {
@@ -17,6 +25,10 @@ class PirateweatherProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Initializes the fetcher after validating the API key.
+	 * @returns {void}
+	 */
 	initialize () {
 		if (!this.config.apiKey) {
 			Log.error("[pirateweather] No API key configured");
@@ -32,6 +44,10 @@ class PirateweatherProvider extends WeatherProvider {
 		this.#initializeFetcher();
 	}
 
+	/**
+	 * Initializes the JSON fetcher for the selected weather type.
+	 * @returns {void}
+	 */
 	#initializeFetcher () {
 		const url = this.#getUrl();
 
@@ -46,6 +62,11 @@ class PirateweatherProvider extends WeatherProvider {
 		}, (data) => this.#handleResponse(data));
 	}
 
+	/**
+	 * Processes a Pirate Weather API response.
+	 * @param {object} data The API response data.
+	 * @returns {void}
+	 */
 	#handleResponse (data) {
 		if (!data || (!data.currently && !data.daily && !data.hourly)) {
 			Log.error("[pirateweather] No usable data received");
@@ -88,6 +109,11 @@ class PirateweatherProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Converts current API data into a weather object.
+	 * @param {object} data The Pirate Weather response.
+	 * @returns {object|null} The normalized current weather object.
+	 */
 	#generateCurrent (data) {
 		if (!data.currently || typeof data.currently.temperature === "undefined") {
 			return null;
@@ -99,7 +125,7 @@ class PirateweatherProvider extends WeatherProvider {
 			temperature: parseFloat(data.currently.temperature),
 			feelsLikeTemp: data.currently.apparentTemperature != null ? parseFloat(data.currently.apparentTemperature) : null,
 			windSpeed: data.currently.windSpeed != null ? parseFloat(data.currently.windSpeed) : null,
-			windFromDirection: data.currently.windBearing || null,
+			windFromDirection: data.currently.windBearing ?? null,
 			weatherType: this.#convertWeatherType(data.currently.icon),
 			sunrise: null,
 			sunset: null
@@ -119,6 +145,11 @@ class PirateweatherProvider extends WeatherProvider {
 		return current;
 	}
 
+	/**
+	 * Converts Pirate Weather data into daily weather objects.
+	 * @param {object} data The Pirate Weather response.
+	 * @returns {object[]} Normalized daily weather objects.
+	 */
 	#generateDaily (data) {
 		if (!data.daily || !data.daily.data || !data.daily.data.length) {
 			return [];
@@ -160,6 +191,11 @@ class PirateweatherProvider extends WeatherProvider {
 		return days;
 	}
 
+	/**
+	 * Converts Pirate Weather data into hourly weather objects.
+	 * @param {object} data The Pirate Weather response.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	#generateHourly (data) {
 		if (!data.hourly || !data.hourly.data || !data.hourly.data.length) {
 			return [];
@@ -174,7 +210,7 @@ class PirateweatherProvider extends WeatherProvider {
 				feelsLikeTemp: forecast.apparentTemperature !== undefined ? parseFloat(forecast.apparentTemperature) : null,
 				weatherType: this.#convertWeatherType(forecast.icon),
 				windSpeed: forecast.windSpeed !== undefined ? parseFloat(forecast.windSpeed) : null,
-				windFromDirection: forecast.windBearing || null,
+				windFromDirection: forecast.windBearing ?? null,
 				precipitationProbability: forecast.precipProbability ? parseFloat(forecast.precipProbability) * 100 : null,
 				snow: 0,
 				rain: 0,
@@ -203,6 +239,10 @@ class PirateweatherProvider extends WeatherProvider {
 		return hours;
 	}
 
+	/**
+	 * Builds the Pirate Weather forecast URL.
+	 * @returns {string} The API URL.
+	 */
 	#getUrl () {
 		const apiBase = this.config.apiBase || "https://api.pirateweather.net";
 		const weatherEndpoint = this.config.weatherEndpoint || "/forecast";
@@ -210,6 +250,11 @@ class PirateweatherProvider extends WeatherProvider {
 		return `${apiBase}${weatherEndpoint}/${this.config.apiKey}/${this.config.lat},${this.config.lon}?units=si&lang=${lang}`;
 	}
 
+	/**
+	 * Converts a Pirate Weather icon into a MagicMirror weather type.
+	 * @param {string} weatherType The Pirate Weather icon name.
+	 * @returns {string|null} The normalized MagicMirror weather type.
+	 */
 	#convertWeatherType (weatherType) {
 		const weatherTypes = {
 			"clear-day": "day-sunny",
@@ -229,4 +274,4 @@ class PirateweatherProvider extends WeatherProvider {
 
 }
 
-module.exports = PirateweatherProvider;
+export default PirateweatherProvider;

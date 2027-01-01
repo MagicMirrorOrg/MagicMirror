@@ -1,9 +1,7 @@
 // Ensure Module global bridge is initialized before main bootstrap logic runs.
 import "./module.js";
 // Ensure formatTime is available as a global bridge before default modules (e.g. clock, weather) load.
-import "../defaultmodules/utils.js";
-// positions.js is generated at server startup and provides globalThis.modulePositions.
-import "./positions.js";
+import "../defaultmodules/utils.mjs";
 import { AnimateCSSIn, AnimateCSSOut, addAnimateCSS, removeAnimateCSS } from "./animateCSS.js";
 import { loadModules } from "./loader.js";
 import { io } from "./socketclient.js";
@@ -61,12 +59,15 @@ const createDomObjects = async () => {
 
 	updateWrapperStates();
 
-	try {
-		await Promise.all(domCreationPromises);
-		_sendNotification("DOM_OBJECTS_CREATED");
-	} catch (error) {
-		Log.error(error);
-	}
+	// A module that fails to render must not affect the other modules
+	const results = await Promise.allSettled(domCreationPromises);
+	results.forEach((result) => {
+		if (result.status === "rejected") {
+			Log.error(result.reason);
+		}
+	});
+
+	_sendNotification("DOM_OBJECTS_CREATED");
 };
 
 /**
@@ -112,7 +113,11 @@ const _sendNotification = (notification, payload, sender, sendTo) => {
 	for (const m in modules) {
 		const module = modules[m];
 		if (module !== sender && (!sendTo || module === sendTo)) {
-			module.notificationReceived(notification, payload, sender);
+			try {
+				module.notificationReceived(notification, payload, sender);
+			} catch (error) {
+				Log.error(`Error in module ${module.name} when receiving notification ${notification}:`, error);
+			}
 		}
 	}
 };
@@ -433,7 +438,7 @@ const _showModule = (module, speed, callback, options = {}) => {
  * update notification is not visible.
  */
 const updateWrapperStates = () => {
-	globalThis.modulePositions.forEach((position) => {
+	globalThis.config.modulePositions.forEach((position) => {
 		const wrapper = selectWrapper(position);
 		const moduleWrappers = wrapper.getElementsByClassName("module");
 
@@ -613,6 +618,8 @@ export const MM = {
 				// the client reloads the mm page
 				try {
 					const res = await fetch(`${location.protocol}//${location.host}${globalThis.config.basePath}startup`);
+					// A reverse proxy may respond with an error page while the server restarts
+					if (!res.ok) throw new Error(`HTTP ${res.status}`);
 					const curr = await res.text();
 					if (startUp === "") startUp = curr;
 					if (startUp !== curr) {
@@ -706,10 +713,7 @@ export const MM = {
 	showModule (module, speed, callback, options) {
 		// do not change module.hidden yet, only if we really show it later
 		_showModule(module, speed, callback, options);
-	},
-
-	// Return all available module positions.
-	getAvailableModulePositions: globalThis.modulePositions
+	}
 };
 
 // Legacy global bridge for third-party modules that reference window.MM directly.

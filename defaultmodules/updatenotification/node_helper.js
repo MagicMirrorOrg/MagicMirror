@@ -1,22 +1,31 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const NodeHelper = require("node_helper");
-
-const defaultModules = require(`${global.root_path}/${global.defaultModulesDir}/defaultmodules`);
-const GitHelper = require("./git_helper");
-const UpdateHelper = require("./update_helper");
+import fs from "node:fs";
+import path from "node:path";
+import NodeHelper from "node_helper";
+import defaultModules from "../defaultmodules.mjs";
+import GitHelper from "./git_helper.js";
+import UpdateHelper from "./update_helper.js";
 
 const ONE_MINUTE = 60 * 1000;
 
-module.exports = NodeHelper.create({
-	config: {},
+/**
+ * Coordinates update checks and notifications for the update module.
+ */
+export default class extends NodeHelper {
+	config = {};
 
-	updateTimer: null,
-	updateProcessStarted: false,
+	updateTimer = null;
 
-	gitHelper: new GitHelper(),
-	updateHelper: null,
+	updateProcessStarted = false;
 
+	gitHelper = new GitHelper();
+
+	updateHelper = null;
+
+	/**
+	 * Gets the modules that should be checked for updates.
+	 * @param {string[]} modules Module names provided by the browser module.
+	 * @returns {string[]} Module names to check.
+	 */
 	getModules (modules) {
 		if (this.config.useModulesFromConfig) {
 			return modules;
@@ -30,8 +39,13 @@ module.exports = NodeHelper.create({
 			};
 			return getDirectories(moduleDir);
 		}
-	},
+	}
 
+	/**
+	 * Registers modules and MagicMirror with the git helper.
+	 * @param {string[]} modules Module names provided by the browser module.
+	 * @returns {Promise<void>}
+	 */
 	async configureModules (modules) {
 		for (const moduleName of this.getModules(modules)) {
 			if (!this.ignoreUpdateChecking(moduleName)) {
@@ -42,8 +56,14 @@ module.exports = NodeHelper.create({
 		if (!this.ignoreUpdateChecking("MagicMirror")) {
 			await this.gitHelper.add("MagicMirror");
 		}
-	},
+	}
 
+	/**
+	 * Handles update-related socket notifications.
+	 * @param {string} notification The notification identifier.
+	 * @param {unknown} payload The notification payload.
+	 * @returns {Promise<void>}
+	 */
 	async socketNotificationReceived (notification, payload) {
 		switch (notification) {
 			case "CONFIG": {
@@ -73,8 +93,12 @@ module.exports = NodeHelper.create({
 				}
 				break;
 		}
-	},
+	}
 
+	/**
+	 * Checks repository status, sends notifications, and runs configured updates.
+	 * @returns {Promise<void>}
+	 */
 	async performFetch () {
 		const repos = await this.gitHelper.getRepos();
 
@@ -88,18 +112,23 @@ module.exports = NodeHelper.create({
 			this.sendSocketNotification("UPDATES", updates);
 		}
 
-		if (updates.length) {
+		if (updates.length && this.updateHelper) {
 			const updateResult = await this.updateHelper.parse(updates);
 			for (const update of updateResult) {
-				if (update.inProgress) {
+				if (update.updated || update.error) {
 					this.sendSocketNotification("UPDATE_STATUS", update);
 				}
 			}
 		}
 
 		this.scheduleNextFetch(this.config.updateInterval);
-	},
+	}
 
+	/**
+	 * Schedules the next update check.
+	 * @param {number} delay Delay until the next check in milliseconds.
+	 * @returns {void}
+	 */
 	scheduleNextFetch (delay) {
 		clearTimeout(this.updateTimer);
 
@@ -109,8 +138,13 @@ module.exports = NodeHelper.create({
 			},
 			Math.max(delay, ONE_MINUTE)
 		);
-	},
+	}
 
+	/**
+	 * Checks whether updates should be skipped for a module.
+	 * @param {string} moduleName The module name.
+	 * @returns {boolean} True when update checks should be skipped.
+	 */
 	ignoreUpdateChecking (moduleName) {
 		// Should not check for updates for default modules
 		if (defaultModules.includes(moduleName)) {
@@ -125,4 +159,4 @@ module.exports = NodeHelper.create({
 		// The rest of the modules that passes should check for updates
 		return false;
 	}
-});
+}

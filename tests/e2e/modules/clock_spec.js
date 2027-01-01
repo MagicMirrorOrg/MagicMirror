@@ -1,6 +1,6 @@
-const { expect } = require("playwright/test");
-const moment = require("moment");
-const helpers = require("../helpers/global-setup");
+import { expect } from "playwright/test";
+import moment from "moment";
+import * as helpers from "../helpers/global-setup.mjs";
 
 describe("Clock module", () => {
 	let page;

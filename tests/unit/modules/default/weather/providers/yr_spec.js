@@ -163,6 +163,69 @@ describe("YrProvider", () => {
 			expect(result.sunset).toBeInstanceOf(Date);
 			expect(result.sunset.getTime()).toBeGreaterThan(result.sunrise.getTime());
 		});
+
+		it("should match stellar data when the solar day interval starts on the previous UTC date", async () => {
+			// Actual sunrise 3.0 response for Oslo on 2026-02-06: the interval starts on the previous UTC date
+			server.use(
+				http.get(({ request }) => request.url.includes("/sunrise/"), () => {
+					return HttpResponse.json({
+						when: { interval: ["2026-02-05T23:17:00Z", "2026-02-06T23:31:00Z"] },
+						properties: {
+							sunrise: { time: "2026-02-06T08:18+01:00" },
+							sunset: { time: "2026-02-06T16:44+01:00" }
+						}
+					});
+				})
+			);
+
+			const provider = new YrProvider({
+				lat: 59.91,
+				lon: 10.72,
+				type: "current"
+			});
+
+			const dataPromise = new Promise((resolve) => {
+				provider.setCallbacks(resolve, vi.fn());
+			});
+
+			await provider.initialize();
+			provider.start();
+
+			const result = await dataPromise;
+
+			expect(result.sunrise).toEqual(new Date("2026-02-06T07:18:00Z"));
+			expect(result.sunset).toEqual(new Date("2026-02-06T15:44:00Z"));
+		});
+	});
+
+	it.each([
+		["current", { sunrise: null, sunset: null, weatherType: "night-cloudy" }],
+		["forecast", { sunrise: null, sunset: null, weatherType: "day-cloudy" }],
+		["hourly", { weatherType: "night-cloudy" }]
+	])("should handle polar night in %s mode", async (type, expected) => {
+		// cspell:ignore Tromsø partlycloudy polartwilight
+		// In Tromsø, MET Norway reports null sun times and polar twilight symbols in December.
+		const time = "2026-12-28T11:00:00Z";
+		vi.setSystemTime(new Date(time));
+		const data = {
+			instant: { details: { air_temperature: -3 } },
+			next_1_hours: { summary: { symbol_code: "partlycloudy_polartwilight" } }
+		};
+		server.use(
+			http.get(({ request }) => request.url.includes("/sunrise/"), () => HttpResponse.json({
+				properties: { sunrise: { time: null }, sunset: { time: null } }
+			})),
+			http.get(YR_FORECAST_URL, () => HttpResponse.json({ properties: { timeseries: [{ time, data }] } }))
+		);
+
+		const provider = new YrProvider({ lat: 69.6492, lon: 18.9553, type });
+		const dataPromise = new Promise((resolve, reject) => provider.setCallbacks(resolve, reject));
+		await provider.initialize();
+		provider.start();
+		const result = await dataPromise;
+		provider.stop();
+
+		expect(type === "current" ? result : result[0]).toMatchObject(expected);
 	});
 
 	describe("Forecast Parsing", () => {
@@ -230,6 +293,28 @@ describe("YrProvider", () => {
 			expect(hour).toHaveProperty("windSpeed");
 			expect(hour).toHaveProperty("precipitationAmount");
 			expect(hour).toHaveProperty("weatherType");
+		});
+
+		it("should use night icons for the hours after midnight", async () => {
+			const provider = new YrProvider({
+				lat: 59.91,
+				lon: 10.72,
+				type: "hourly"
+			});
+
+			const dataPromise = new Promise((resolve) => {
+				provider.setCallbacks(resolve, vi.fn());
+			});
+
+			await provider.initialize();
+			provider.start();
+
+			const result = await dataPromise;
+			const weatherTypeAt = (time) => result.find((hour) => hour.date.getTime() === Date.parse(time)).weatherType;
+
+			// Both hours are after today, the only day with sunrise data
+			expect(weatherTypeAt("2026-02-08T02:00:00Z")).toBe("night-cloudy");
+			expect(weatherTypeAt("2026-02-08T09:00:00Z")).toBe("day-cloudy");
 		});
 	});
 

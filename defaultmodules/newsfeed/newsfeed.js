@@ -72,7 +72,7 @@ Module.register("newsfeed", {
 		this.articleFrameCheckPending = false;
 		this.articleUnavailable = false;
 
-		this.registerFeeds();
+		this.sendSocketNotification("GET_FEEDS");
 
 		this.isShowingDescription = this.config.showDescription;
 	},
@@ -80,18 +80,25 @@ Module.register("newsfeed", {
 	// Override socket notification handler.
 	socketNotificationReceived (notification, payload) {
 		if (notification === "NEWS_ITEMS") {
+			const hadItems = this.newsItems.length > 0;
 			this.generateFeed(payload);
+			// The message can also be about feeds of other newsfeed modules, so keep the error until there is news
+			if (this.newsItems.length > 0) this.error = null;
 
 			if (!this.loaded) {
 				if (this.config.hideLoading) {
 					this.show();
 				}
 				this.scheduleUpdateInterval();
+			} else if (!hadItems && this.newsItems.length > 0) {
+				this.updateDom(this.config.animationSpeed);
 			}
 
 			this.loaded = true;
-			this.error = null;
 		} else if (notification === "NEWSFEED_ERROR") {
+			// A failing feed must not hide the news of the other feeds
+			if (this.newsItems.length > 0) return;
+
 			this.error = this.translate(payload.error_type);
 			this.scheduleUpdateInterval();
 		} else if (notification === "ARTICLE_URL_STATUS") {
@@ -200,16 +207,10 @@ Module.register("newsfeed", {
 		}
 	},
 
-	/**
-	 * Registers the feeds to be used by the backend.
-	 */
-	registerFeeds () {
-		for (const feed of this.config.feeds) {
-			this.sendSocketNotification("ADD_FEED", {
-				feed: feed,
-				config: this.config
-			});
-		}
+	getFeedById (feedId) {
+		const [moduleIndex, feedIndex] = feedId.split(":").map(Number);
+		if (moduleIndex !== this.data.index || !Number.isInteger(feedIndex) || feedIndex < 0) return;
+		return this.config.feeds[feedIndex];
 	},
 
 	/**
@@ -220,8 +221,8 @@ Module.register("newsfeed", {
 	 */
 	getFeedProperty (feed, property) {
 		let res = this.config[property];
-		const f = this.config.feeds.find((feedItem) => feedItem.url === feed);
-		if (f && f[property]) res = f[property];
+		const f = this.getFeedById(feed);
+		if (f && Object.hasOwn(f, property) && f[property] != null) res = f[property];
 		return res;
 	},
 
@@ -248,10 +249,6 @@ Module.register("newsfeed", {
 			return dateB - dateA;
 		});
 
-		if (this.config.maxNewsItems > 0) {
-			newsItems = newsItems.slice(0, this.config.maxNewsItems);
-		}
-
 		if (this.config.prohibitedWords.length > 0) {
 			newsItems = newsItems.filter((item) => {
 				for (const word of this.config.prohibitedWords) {
@@ -262,6 +259,12 @@ Module.register("newsfeed", {
 				return true;
 			}, this);
 		}
+
+		// Limit after filtering, so prohibited items do not use up the limit
+		if (this.config.maxNewsItems > 0) {
+			newsItems = newsItems.slice(0, this.config.maxNewsItems);
+		}
+
 		newsItems.forEach((item) => {
 			//Remove selected tags from the beginning of rss feed items (title or description)
 			if (this.config.removeStartTags === "title" || this.config.removeStartTags === "both") {
@@ -284,13 +287,15 @@ Module.register("newsfeed", {
 
 			//Remove selected tags from the end of rss feed items (title or description)
 			if (this.config.removeEndTags) {
-				for (const endTag of this.config.endTags) {
-					if (item.title.slice(-endTag.length) === endTag) {
-						item.title = item.title.slice(0, -endTag.length);
+				if (this.config.removeEndTags !== "description") {
+					for (const endTag of this.config.endTags) {
+						if (item.title.slice(-endTag.length) === endTag) {
+							item.title = item.title.slice(0, -endTag.length);
+						}
 					}
 				}
 
-				if (this.isShowingDescription) {
+				if (this.config.removeEndTags !== "title" && this.isShowingDescription) {
 					for (const endTag of this.config.endTags) {
 						if (item.description.slice(-endTag.length) === endTag) {
 							item.description = item.description.slice(0, -endTag.length);
@@ -301,9 +306,11 @@ Module.register("newsfeed", {
 		});
 
 		// get updated news items and broadcast them
+		// Compare by hash: every socket message contains new objects, even for unchanged items
+		const previousHashes = new Set(this.newsItems.map((item) => item.hash));
 		const updatedItems = [];
 		newsItems.forEach((value) => {
-			if (this.newsItems.findIndex((value1) => value1 === value) === -1) {
+			if (!previousHashes.has(value.hash)) {
 				// Add item to updated items list
 				updatedItems.push(value);
 			}
@@ -319,30 +326,20 @@ Module.register("newsfeed", {
 
 	/**
 	 * Check if this module is configured to show this feed.
-	 * @param {string} feedUrl Url of the feed to check.
+	 * @param {string} feedId Identifier of the feed to check.
 	 * @returns {boolean} True if it is subscribed, false otherwise
 	 */
-	subscribedToFeed (feedUrl) {
-		for (const feed of this.config.feeds) {
-			if (feed.url === feedUrl) {
-				return true;
-			}
-		}
-		return false;
+	subscribedToFeed (feedId) {
+		return Boolean(this.getFeedById(feedId));
 	},
 
 	/**
 	 * Returns title for the specific feed url.
-	 * @param {string} feedUrl Url of the feed
+	 * @param {string} feedId Identifier of the feed
 	 * @returns {string} The title of the feed
 	 */
-	titleForFeed (feedUrl) {
-		for (const feed of this.config.feeds) {
-			if (feed.url === feedUrl) {
-				return feed.title || "";
-			}
-		}
-		return "";
+	titleForFeed (feedId) {
+		return this.getFeedById(feedId)?.title || "";
 	},
 
 	/**
@@ -419,7 +416,7 @@ Module.register("newsfeed", {
 		} else if (notification === "ARTICLE_PREVIOUS") {
 			this.activeItem--;
 			if (this.activeItem < 0) {
-				this.activeItem = this.newsItems.length - 1;
+				this.activeItem = Math.max(0, this.newsItems.length - 1);
 			}
 			this.resetDescrOrFullArticleAndTimer();
 			Log.debug(`[newsfeed] going from article #${before} to #${this.activeItem} (of ${this.newsItems.length})`);
@@ -485,7 +482,7 @@ Module.register("newsfeed", {
 		this.articleFrameCheckPending = true;
 		this.articleUnavailable = false;
 		const rawUrl = typeof item.url === "string" ? item.url : item.url.href;
-		this.sendSocketNotification("CHECK_ARTICLE_URL", { url: rawUrl });
+		this.sendSocketNotification("CHECK_ARTICLE_URL", rawUrl);
 		clearInterval(this.timer);
 		this.timer = null;
 		Log.debug("[newsfeed] showing full article");

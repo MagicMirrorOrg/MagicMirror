@@ -1,6 +1,7 @@
 const translations = {
 	en: "translations/en.json", // English
 	af: "translations/af.json", // Afrikaans
+	ar: "translations/ar.json", // Arabic
 	az: "translations/az.json", // Azerbaijani
 	bg: "translations/bg.json", // Bulgarian
 	ca: "translations/ca.json", // Catalan
@@ -43,6 +44,7 @@ const translations = {
 	tlh: "translations/tlh.json", // Klingon
 	tr: "translations/tr.json", // Turkish
 	uk: "translations/uk.json", // Ukrainian
+	vi: "translations/vi.json", // Vietnamese
 	"zh-cn": "translations/zh-cn.json", // Simplified Chinese
 	"zh-tw": "translations/zh-tw.json" // Traditional Chinese
 };

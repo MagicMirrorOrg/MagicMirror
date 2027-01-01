@@ -1,10 +1,10 @@
 /**
  * @external Moment
  */
-const moment = require("moment-timezone");
-const ical = require("node-ical");
+import moment from "moment-timezone";
+import ical from "node-ical";
 
-const Log = require("logger");
+import Log from "logger";
 
 const CalendarFetcherUtils = {
 
@@ -30,6 +30,32 @@ const CalendarFetcherUtils = {
 			excluded: false,
 			until: null
 		};
+	},
+
+	/**
+	 * Determine whether one of the given attendees has declined the event (PARTSTAT=DECLINED).
+	 * @param {object} event The event (or recurrence instance) from node-ical.
+	 * @param {string|string[]} addresses Attendee email address(es) to check, compared case-insensitively.
+	 * @returns {boolean} True if any of the addresses is an attendee who declined the event.
+	 */
+	isDeclinedBy (event, addresses) {
+		const wanted = [].concat(addresses || []).map((address) => String(address).trim().toLowerCase()).filter(Boolean);
+		if (wanted.length === 0 || !event.attendee) {
+			return false;
+		}
+
+		return [].concat(event.attendee).some((attendee) => {
+			if (!attendee || typeof attendee !== "object" || !attendee.params) {
+				return false;
+			}
+			if (String(attendee.params.PARTSTAT).toUpperCase() !== "DECLINED") {
+				return false;
+			}
+			const emails = [attendee.val, attendee.params.EMAIL]
+				.filter((value) => typeof value === "string")
+				.map((value) => value.replace(/^mailto:/i, "").trim().toLowerCase());
+			return emails.some((email) => wanted.includes(email));
+		});
 	},
 
 	/**
@@ -100,12 +126,6 @@ const CalendarFetcherUtils = {
 			const title = CalendarFetcherUtils.getTitleFromEvent(event);
 			Log.debug(`title: ${title}`);
 
-			// Return quickly if event should be excluded.
-			const { excluded, until: eventFilterUntil } = CalendarFetcherUtils.shouldEventBeExcluded(config, title);
-			if (excluded) {
-				return;
-			}
-
 			Log.debug(`Event: ${title} | start: ${event.start} | end: ${event.end} | recurring: ${!!event.rrule}`);
 
 			const location = CalendarFetcherUtils.unwrapParameterValue(event.location) || false;
@@ -128,11 +148,18 @@ const CalendarFetcherUtils = {
 					continue;
 				}
 
-				if (CalendarFetcherUtils.timeFilterApplies(now, endMoment, eventFilterUntil)) {
+				const instanceTitle = CalendarFetcherUtils.getTitleFromEvent(instanceEvent);
+
+				// Checked per instance, because a single occurrence can have its own title.
+				const { excluded, until: eventFilterUntil } = CalendarFetcherUtils.shouldEventBeExcluded(config, instanceTitle);
+				if (excluded || CalendarFetcherUtils.timeFilterApplies(now, endMoment, eventFilterUntil)) {
 					continue;
 				}
 
-				const instanceTitle = CalendarFetcherUtils.getTitleFromEvent(instanceEvent);
+				// Checked per instance, because a single occurrence can be declined on its own.
+				if (CalendarFetcherUtils.isDeclinedBy(instanceEvent, config.hideEventsDeclinedBy)) {
+					continue;
+				}
 
 				Log.debug(`saving event: ${instanceTitle}, start: ${startMoment.toDate()}, end: ${endMoment.toDate()}`);
 				newEvents.push({
@@ -341,6 +368,4 @@ const CalendarFetcherUtils = {
 	}
 };
 
-if (typeof module !== "undefined") {
-	module.exports = CalendarFetcherUtils;
-}
+export { CalendarFetcherUtils };

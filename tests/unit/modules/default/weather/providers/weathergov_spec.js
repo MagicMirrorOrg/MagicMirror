@@ -155,6 +155,34 @@ describe("WeatherGovProvider", () => {
 			expect(result.weatherType).not.toBeNull();
 		});
 
+		it("should convert observed wind speed from km/h to m/s", async () => {
+			const provider = new WeatherGovProvider({
+				lat: 40.71,
+				lon: -74.0,
+				type: "current"
+			});
+
+			const dataPromise = new Promise((resolve) => {
+				provider.setCallbacks(resolve, vi.fn());
+			});
+
+			const observation = structuredClone(currentData);
+			observation.properties.windSpeed.value = 36;
+
+			server.use(
+				http.get(WEATHERGOV_CURRENT_URL, () => {
+					return HttpResponse.json(observation);
+				})
+			);
+
+			await provider.initialize();
+			provider.start();
+
+			const result = await dataPromise;
+
+			expect(result.windSpeed).toBeCloseTo(10);
+		});
+
 		it("should use heat index or wind chill for feels like temperature", async () => {
 			const provider = new WeatherGovProvider({
 				lat: 40.71,
@@ -242,7 +270,7 @@ describe("WeatherGovProvider", () => {
 			expect(day).toHaveProperty("precipitationProbability");
 		});
 
-		it("should not skip the first day of forecast data", async () => {
+		const loadForecastDays = async (data = forecastData) => {
 			const provider = new WeatherGovProvider({
 				lat: 40.71,
 				lon: -74.0,
@@ -255,21 +283,99 @@ describe("WeatherGovProvider", () => {
 
 			server.use(
 				http.get(WEATHERGOV_FORECAST_URL, () => {
-					return HttpResponse.json(forecastData);
+					return HttpResponse.json(data);
 				})
 			);
 
 			await provider.initialize();
 			provider.start();
 
-			const result = await dataPromise;
+			return dataPromise;
+		};
+
+		// The first period of every calendar day at the forecast location (the day is the date part of startTime).
+		const firstPeriodOfEachDay = () => forecastData.properties.periods.filter((period, index, periods) => index === 0 || period.startTime.slice(0, 10) !== periods[index - 1].startTime.slice(0, 10));
+
+		it("should not skip the first day of forecast data", async () => {
+			const result = await loadForecastDays();
 
 			// Mock data starts on 2026-02-06 ("This Afternoon").
 			// Before the fix, slice(1) dropped today, so result[0] would have been 2026-02-07.
-			const firstDate = result[0].date;
-			expect(firstDate.getFullYear()).toBe(2026);
-			expect(firstDate.getMonth()).toBe(1); // February (0-indexed)
-			expect(firstDate.getDate()).toBe(6);
+			expect(result[0].date.getTime()).toBe(new Date(forecastData.properties.periods[0].startTime).getTime());
+		});
+
+		it("should use the highest precipitation probability of the day and night periods", async () => {
+			const result = await loadForecastDays();
+
+			// Friday 71/45, Saturday 0/0, Sunday 3/2, Monday 0/0, Tuesday 1/18, Wednesday 50/50, Thursday 27/21
+			expect(result.map((day) => day.precipitationProbability)).toEqual([71, 0, 3, 0, 18, 50, 27]);
+		});
+
+		it("should keep a missing precipitation probability apart from 0%", async () => {
+			const data = structuredClone(forecastData);
+			const [afternoon, tonight, saturday, saturdayNight, sunday, sundayNight] = data.properties.periods;
+			afternoon.probabilityOfPrecipitation.value = null;
+			tonight.probabilityOfPrecipitation.value = 30;
+			saturday.probabilityOfPrecipitation.value = null;
+			delete saturdayNight.probabilityOfPrecipitation;
+			sunday.probabilityOfPrecipitation.value = null;
+			sundayNight.probabilityOfPrecipitation.value = 0;
+
+			const result = await loadForecastDays(data);
+
+			expect(result[0].precipitationProbability).toBe(30);
+			expect(result[1].precipitationProbability).toBeNull();
+			expect(result[2].precipitationProbability).toBe(0);
+		});
+
+		it("should show the daytime weather of today when the forecast starts with an overnight period", async () => {
+			const data = structuredClone(forecastData);
+			// After midnight the API starts with "Overnight" (until 6am), followed by the daytime period of the same day.
+			data.properties.periods.splice(0, 2, {
+				...data.properties.periods[1],
+				name: "Overnight",
+				startTime: "2026-02-07T01:00:00-05:00",
+				endTime: "2026-02-07T06:00:00-05:00",
+				shortForecast: "Mostly Clear"
+			});
+			data.properties.periods[1].shortForecast = "Light Rain";
+			data.properties.periods[1].probabilityOfPrecipitation.value = 80;
+
+			const result = await loadForecastDays(data);
+
+			expect(result).toHaveLength(6);
+			expect(result[0].weatherType).toBe("rain");
+			expect(result[0].precipitationProbability).toBe(80);
+		});
+
+		it("should show the night weather when only the night is left of today", async () => {
+			const data = structuredClone(forecastData);
+			data.properties.periods.shift();
+
+			const result = await loadForecastDays(data);
+
+			expect(result[0].weatherType).toBe("night-cloudy");
+			expect(result[0].precipitationProbability).toBe(45);
+		});
+
+		// cspell:ignore Kolkata Kiritimati
+		it.each(["America/New_York", "UTC", "Asia/Kolkata", "Pacific/Auckland", "Pacific/Kiritimati"])("should group days by the forecast location when the computer is in %s", async (timeZone) => {
+			const originalTimeZone = process.env.TZ;
+			process.env.TZ = timeZone;
+
+			try {
+				const result = await loadForecastDays();
+				const expected = firstPeriodOfEachDay();
+
+				expect(result).toHaveLength(expected.length);
+				expect(result.map((day) => day.date.getTime())).toEqual(expected.map((period) => new Date(period.startTime).getTime()));
+			} finally {
+				if (originalTimeZone === undefined) {
+					delete process.env.TZ;
+				} else {
+					process.env.TZ = originalTimeZone;
+				}
+			}
 		});
 	});
 

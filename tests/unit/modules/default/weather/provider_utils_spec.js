@@ -1,6 +1,4 @@
-const defaults = require("../../../../../js/defaults");
-
-const providerUtils = require(`../../../../../${defaults.defaultModulesDir}/weather/provider-utils`);
+import * as providerUtils from "../../../../../defaultmodules/weather/provider-utils.js";
 
 describe("Weather provider utils tests", () => {
 	describe("convertWeatherType", () => {
@@ -47,24 +45,73 @@ describe("Weather provider utils tests", () => {
 		});
 	});
 
-	describe("limitDecimals", () => {
-		it("should truncate decimals correctly", () => {
-			expect(providerUtils.limitDecimals(12.3456789, 4)).toBe(12.3456);
-			expect(providerUtils.limitDecimals(12.3456789, 2)).toBe(12.34);
+	describe("validateAndRoundCoordinates", () => {
+		it.each([
+			{ lat: -90, lon: -180 },
+			{ lat: 90, lon: 180 },
+			{ lat: 0, lon: 0 }
+		])("should accept coordinates at valid boundaries: $lat, $lon", (config) => {
+			const expected = { ...config };
+			providerUtils.validateAndRoundCoordinates(config);
+			expect(config).toEqual(expected);
+		});
+
+		it.each([null, undefined, Number.NaN, Infinity, -Infinity, "12", true])("should reject invalid coordinate values: %s", (value) => {
+			const invalidLatitude = { lat: value, lon: 12.34567 };
+			const invalidLongitude = { lat: 12.34567, lon: value };
+			expect(() => providerUtils.validateAndRoundCoordinates(invalidLatitude)).toThrow("Latitude must be a number");
+			expect(() => providerUtils.validateAndRoundCoordinates(invalidLongitude)).toThrow("Latitude must be a number");
+			expect(invalidLatitude.lon).toBe(12.34567);
+			expect(invalidLongitude.lat).toBe(12.34567);
+		});
+
+		it.each([
+			{ lat: -90.00001, lon: 0 },
+			{ lat: 90.00001, lon: 0 },
+			{ lat: 0, lon: -180.00001 },
+			{ lat: 0, lon: 180.00001 }
+		])("should reject coordinates outside valid boundaries: $lat, $lon", (config) => {
+			const expected = { ...config };
+			expect(() => providerUtils.validateAndRoundCoordinates(config)).toThrow("Latitude must be a number");
+			expect(config).toEqual(expected);
+		});
+
+		it("should round decimals correctly", () => {
+			const config = { lat: 12.3456789, lon: -12.3456789 };
+			providerUtils.validateAndRoundCoordinates(config);
+			expect(config).toEqual({ lat: 12.3457, lon: -12.3457 });
+
+			providerUtils.validateAndRoundCoordinates(config, 2);
+			expect(config).toEqual({ lat: 12.35, lon: -12.35 });
 		});
 
 		it("should handle values with fewer decimals than limit", () => {
-			expect(providerUtils.limitDecimals(12.34, 6)).toBe(12.34);
-			expect(providerUtils.limitDecimals(12, 4)).toBe(12);
+			const config = { lat: 12.34, lon: 0.29 };
+			providerUtils.validateAndRoundCoordinates(config, 6);
+			expect(config).toEqual({ lat: 12.34, lon: 0.29 });
+
+			config.lat = 12;
+			providerUtils.validateAndRoundCoordinates(config, 2);
+			expect(config).toEqual({ lat: 12, lon: 0.29 });
 		});
 
-		it("should handle negative values", () => {
-			expect(providerUtils.limitDecimals(-12.3456789, 2)).toBe(-12.34);
+		it("should round up across an integer boundary", () => {
+			const config = { lat: 12.9999, lon: 12.9999 };
+			providerUtils.validateAndRoundCoordinates(config, 2);
+			expect(config).toEqual({ lat: 13, lon: 13 });
+
+			config.lat = 12.9999;
+			providerUtils.validateAndRoundCoordinates(config, 0);
+			expect(config.lat).toBe(13);
 		});
 
-		it("should truncate not round", () => {
-			expect(providerUtils.limitDecimals(12.9999, 2)).toBe(12.99);
-			expect(providerUtils.limitDecimals(12.9999, 0)).toBe(12);
+		it("should handle values written in exponential notation", () => {
+			const config = { lat: 1.23456e-7, lon: -1.23456e-7 };
+			providerUtils.validateAndRoundCoordinates(config, 8);
+			expect(config).toEqual({ lat: 1.2e-7, lon: -1.2e-7 });
+
+			providerUtils.validateAndRoundCoordinates(config, 4);
+			expect(config).toEqual({ lat: 0, lon: -0 });
 		});
 	});
 
@@ -92,6 +139,22 @@ describe("Weather provider utils tests", () => {
 			const tokyo = providerUtils.getSunTimes(date, 35.6762, 139.6503);
 
 			expect(london.sunrise.getTime()).not.toBe(tokyo.sunrise.getTime());
+		});
+
+		it("should flag polar day and polar night", () => {
+			// Kiruna, Sweden: midnight sun in June, no sunrise in late December
+			const polarDay = providerUtils.getSunTimes(new Date("2026-06-21T22:00:00Z"), 67.8558, 20.2253);
+			const polarNight = providerUtils.getSunTimes(new Date("2026-12-21T10:00:00Z"), 67.8558, 20.2253);
+
+			expect(polarDay).toMatchObject({ sunrise: null, sunset: null, alwaysUp: true, alwaysDown: false });
+			expect(polarNight).toMatchObject({ sunrise: null, sunset: null, alwaysUp: false, alwaysDown: true });
+		});
+
+		it("should not flag ordinary days as polar", () => {
+			const result = providerUtils.getSunTimes(new Date("2026-06-21T12:00:00Z"), 52.52, 13.405);
+
+			expect(result.alwaysUp).toBe(false);
+			expect(result.alwaysDown).toBe(false);
 		});
 	});
 
@@ -123,6 +186,20 @@ describe("Weather provider utils tests", () => {
 		it("should return true if sunrise/sunset are null", () => {
 			const noon = new Date("2026-02-02T12:00:00Z");
 			expect(providerUtils.isDayTime(noon, null, null)).toBe(true);
+		});
+
+		it("should return false during polar night", () => {
+			const date = new Date("2026-12-21T10:00:00Z");
+			const { sunrise, sunset, alwaysDown } = providerUtils.getSunTimes(date, 67.8558, 20.2253);
+
+			expect(providerUtils.isDayTime(date, sunrise, sunset, alwaysDown)).toBe(false);
+		});
+
+		it("should return true during polar day, also at midnight", () => {
+			const date = new Date("2026-06-21T22:00:00Z");
+			const { sunrise, sunset, alwaysDown } = providerUtils.getSunTimes(date, 67.8558, 20.2253);
+
+			expect(providerUtils.isDayTime(date, sunrise, sunset, alwaysDown)).toBe(true);
 		});
 	});
 
@@ -162,6 +239,29 @@ describe("Weather provider utils tests", () => {
 		it("should handle end of year", () => {
 			const date = new Date(2025, 11, 31, 23, 59, 59); // Dec 31, 2025
 			expect(providerUtils.getDateString(date)).toBe("2025-12-31");
+		});
+	});
+
+	describe("cardinalToDegrees", () => {
+		it("should convert cardinal directions to degrees", () => {
+			expect(providerUtils.cardinalToDegrees("N")).toBe(0);
+			expect(providerUtils.cardinalToDegrees("NNE")).toBe(22.5);
+			expect(providerUtils.cardinalToDegrees("SW")).toBe(225);
+		});
+
+		it("should return null for unknown directions", () => {
+			expect(providerUtils.cardinalToDegrees("")).toBeNull();
+			expect(providerUtils.cardinalToDegrees("XYZ")).toBeNull();
+			// Inherited Object.prototype members are not directions and must
+			// not leak into the numeric windFromDirection field.
+			expect(providerUtils.cardinalToDegrees("constructor")).toBeNull();
+			expect(providerUtils.cardinalToDegrees("toString")).toBeNull();
+			expect(providerUtils.cardinalToDegrees("__proto__")).toBeNull();
+		});
+
+		it("should accept lowercase and padded directions from providers", () => {
+			expect(providerUtils.cardinalToDegrees("nne")).toBe(22.5);
+			expect(providerUtils.cardinalToDegrees(" sw ")).toBe(225);
 		});
 	});
 });

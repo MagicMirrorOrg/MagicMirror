@@ -1,6 +1,6 @@
-const { expect } = require("playwright/test");
-const helpers = require("../helpers/global-setup");
-const weatherFunc = require("../helpers/weather-functions");
+import { expect } from "playwright/test";
+import * as helpers from "../helpers/global-setup.mjs";
+import * as weatherFunc from "../helpers/weather-functions.mjs";
 
 describe("Weather module: Weather Forecast", () => {
 	let page;
@@ -62,6 +62,16 @@ describe("Weather module: Weather Forecast", () => {
 				expect(firstCell.x).toBe(secondCell.x);
 			}
 		});
+
+		it("should fill the available module width", async () => {
+			const forecast = page.locator(".weather .weather-forecast");
+			const [forecastWidth, contentWidth] = await forecast.evaluate((element) => [
+				element.getBoundingClientRect().width,
+				element.parentElement.getBoundingClientRect().width
+			]);
+
+			expect(Math.abs(forecastWidth - contentWidth)).toBeLessThan(1);
+		});
 	});
 
 	describe("Absolute configuration", () => {
@@ -106,6 +116,26 @@ describe("Weather module: Weather Forecast", () => {
 			}
 		});
 
+		it("should declare one grid column for each forecast cell", async () => {
+			const forecast = page.locator(".weather .myTableClass.weather-forecast");
+			const layout = await forecast.evaluate((element) => ({
+				columnCount: Number.parseInt(getComputedStyle(element).getPropertyValue("--weather-columns"), 10),
+				cellCount: element.querySelectorAll(".weather-forecast-row:first-child > [role='cell']").length
+			}));
+
+			expect(layout.columnCount).toBe(layout.cellCount);
+		});
+
+		it("should fill the module width with optional columns", async () => {
+			const forecast = page.locator(".weather .myTableClass.weather-forecast");
+			const [forecastWidth, contentWidth] = await forecast.evaluate((element) => [
+				element.getBoundingClientRect().width,
+				element.parentElement.getBoundingClientRect().width
+			]);
+
+			expect(Math.abs(forecastWidth - contentWidth)).toBeLessThan(1);
+		});
+
 		it("should expose forecast column order through CSS", async () => {
 			const minTempCell = page.locator(".weather .myTableClass.weather-forecast .weather-forecast-row:first-child .min-temp");
 			const maxTempCell = page.locator(".weather .myTableClass.weather-forecast .weather-forecast-row:first-child .max-temp");
@@ -148,7 +178,7 @@ describe("Weather module: Weather Forecast", () => {
 		});
 
 		describe("Temperature units", () => {
-			const temperatures = ["75_9°", "69_8°", "73_2°", "74_1°", "69_1°"];
+			const temperatures = ["76_0°", "69_8°", "73_3°", "74_1°", "69_2°"];
 			for (const [index, temp] of temperatures.entries()) {
 				it(`should render custom decimalSymbol = '_' for temp ${temp}`, async () => {
 					const tempCell = page.locator(`.weather .weather-forecast-row:nth-child(${index + 1}) .max-temp`);

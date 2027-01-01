@@ -13,3 +13,16 @@
   padding-left: 20px;
   text-align: right;
 }
+
+/* events of a calendar whose last fetch failed */
+.calendar .stale > td {
+  opacity: 0.6;
+}
+
+.calendar .stale-icon {
+  margin-right: 4px;
+}
+
+.calendar .stale-note td {
+  text-align: right;
+}

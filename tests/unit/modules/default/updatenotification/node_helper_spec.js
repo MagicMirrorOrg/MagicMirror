@@ -1,41 +1,19 @@
-import Module from "node:module";
-import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+const UpdateHelper = vi.hoisted(() => vi.fn());
+
+vi.mock("../../../../../defaultmodules/updatenotification/update_helper.js", () => ({ default: UpdateHelper }));
+vi.mock("../../../../../defaultmodules/updatenotification/git_helper.js", () => ({ default: vi.fn() }));
 
 const loadNodeHelper = async (config) => {
 	vi.resetModules();
 	global.config = config;
 	global.root_path = process.cwd();
-	global.defaultModulesDir = "defaultmodules";
-
-	const UpdateHelper = vi.fn();
-	const originalRequire = Module.prototype.require;
 
 	// Use the real base NodeHelper so getServerModuleConfig() is exercised as the
-	// actual inherited method, but stub the git/update helpers to avoid I/O.
-	Module.prototype.require = function (id) {
-		if (id === "node_helper") {
-			return originalRequire.call(this, path.resolve(process.cwd(), "js/node_helper.js"));
-		}
-
-		if (id === "./git_helper") {
-			return vi.fn();
-		}
-
-		if (id === "./update_helper") {
-			return UpdateHelper;
-		}
-
-		return originalRequire.apply(this, arguments);
-	};
-
-	let HelperClass;
-	try {
-		const helperModule = await import("../../../../../defaultmodules/updatenotification/node_helper");
-		HelperClass = helperModule.default || helperModule;
-	} finally {
-		Module.prototype.require = originalRequire;
-	}
+	// actual inherited method; the git and update helpers are mocked to avoid I/O.
+	const helperModule = await import("../../../../../defaultmodules/updatenotification/node_helper.js");
+	const HelperClass = helperModule.default;
 
 	const helper = new HelperClass();
 	helper.name = "updatenotification";
@@ -46,7 +24,6 @@ const loadNodeHelper = async (config) => {
 afterEach(() => {
 	delete global.config;
 	delete global.root_path;
-	delete global.defaultModulesDir;
 	vi.resetAllMocks();
 	vi.resetModules();
 });
@@ -89,5 +66,50 @@ describe("updatenotification node helper", () => {
 		const [updateConfig] = UpdateHelper.mock.calls[0];
 		expect(updateConfig.updates).toEqual([]);
 		expect(updateConfig.updateInterval).toBe(1000);
+	});
+
+	it("processes updates with the update helper", async () => {
+		const updates = [{ module: "MMM-Test" }];
+		const parse = vi.fn().mockResolvedValue([]);
+		UpdateHelper.mockImplementation(function () {
+			this.parse = parse;
+		});
+		const { helper } = await loadNodeHelper({
+			modules: [{ module: "updatenotification", config: { sendUpdatesNotifications: false } }]
+		});
+
+		await helper.socketNotificationReceived("CONFIG", { updateInterval: 1000 });
+		helper.gitHelper.getRepos = vi.fn().mockResolvedValue([]);
+		helper.gitHelper.checkUpdates = vi.fn().mockResolvedValue(updates);
+		helper.scheduleNextFetch = vi.fn();
+		await helper.performFetch();
+
+		expect(parse).toHaveBeenCalledWith(updates);
+	});
+
+	it("sends the status of updated and failed modules to the frontend", async () => {
+		const updateResult = [
+			{ name: "MMM-Updated", updated: true, error: false, inProgress: false },
+			{ name: "MMM-Failed", updated: false, error: true, inProgress: false },
+			{ name: "MMM-NoCommand", updated: false, error: null, inProgress: false }
+		];
+		UpdateHelper.mockImplementation(function () {
+			this.parse = vi.fn().mockResolvedValue(updateResult);
+		});
+		const { helper } = await loadNodeHelper({
+			modules: [{ module: "updatenotification", config: { sendUpdatesNotifications: false } }]
+		});
+
+		await helper.socketNotificationReceived("CONFIG", { updateInterval: 1000 });
+		helper.gitHelper.getRepos = vi.fn().mockResolvedValue([]);
+		helper.gitHelper.checkUpdates = vi.fn().mockResolvedValue([{ module: "MMM-Updated" }]);
+		helper.scheduleNextFetch = vi.fn();
+		helper.sendSocketNotification = vi.fn();
+		await helper.performFetch();
+
+		expect(helper.sendSocketNotification.mock.calls).toEqual([
+			["UPDATE_STATUS", updateResult[0]],
+			["UPDATE_STATUS", updateResult[1]]
+		]);
 	});
 });

@@ -1,10 +1,15 @@
 {
+	// This file is primarily used by editors such as VS Code for JavaScript language support.
 	// See https://go.microsoft.com/fwlink/?LinkId=759670
-	// for the documentation about the jsconfig.json format
+	// for the documentation about the jsconfig.json format.
+	// See https://www.typescriptlang.org/tsconfig/ for compiler option details.
 	"compilerOptions": {
-		"target": "es6",
-		"module": "commonjs",
-		"allowSyntheticDefaultImports": true
+		// Use the Node 22 TypeScript baseline without broadening its syntax target.
+		"target": "es2022",
+		// Use Node's ESM/CommonJS rules to resolve modules and determine their format.
+		"module": "nodenext",
+		// Full JavaScript type-checking is not practical across the project yet.
+		"checkJs": false
 	},
-	"exclude": ["modules", "node_modules"]
+	"exclude": ["config", "coverage", "modules", "node_modules", "tests/configs/config_variables.js"]
 }

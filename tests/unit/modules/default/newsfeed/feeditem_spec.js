@@ -1,10 +1,9 @@
-const defaults = require("../../../../../js/defaults");
-
-const { sanitizeBasicHtml } = require(`../../../../../${defaults.defaultModulesDir}/newsfeed/feeditem`);
+import { normalizeFeedItem, sanitizeBasicHtml } from "../../../../../defaultmodules/newsfeed/feeditem.js";
 
 // The full safe list users may opt into; most tests run with it enabled.
 const ALL_TAGS = ["b", "strong", "i", "em", "u", "br", "code", "s", "sub", "sup"];
 const sanitize = (html, allowedTags = ALL_TAGS) => sanitizeBasicHtml(html, allowedTags);
+const feedItem = (dateFields) => ({ title: "Article", link: "https://example.com/article", ...dateFields });
 
 describe("feeditem.sanitizeBasicHtml", () => {
 	it("keeps real basic formatting tags", () => {
@@ -53,6 +52,10 @@ describe("feeditem.sanitizeBasicHtml", () => {
 		expect(result.toLowerCase()).toContain("title");
 	});
 
+	it("keeps the case of headings", () => {
+		expect(sanitize("<p>Intro</p><h2>What is suspend to RAM?</h2><p>Text</p>", ["em"])).toContain("What is suspend to RAM?");
+	});
+
 	it("escapes bare HTML special characters in plain text", () => {
 		expect(sanitize("Fish &amp; Chips for &lt; 5")).toBe("Fish &amp; Chips for &lt; 5");
 	});
@@ -79,5 +82,35 @@ describe("feeditem.sanitizeBasicHtml", () => {
 		const result = sanitize("a<br>b", ["em"]);
 		expect(result).not.toContain("<br>");
 		expect(result).toBe("a b");
+	});
+});
+
+describe("feeditem.normalizeFeedItem", () => {
+	const cet = { "#": "Wed, 09 Dec 2026 15:11:16 CET" };
+	const parsed = new Date("2026-12-09T10:00:00Z");
+	const invalid = new Date("invalid");
+
+	it.each([
+		["pubdate", { pubdate: parsed }, "2026-12-09T10:00:00.000Z"],
+		["date if pubdate is invalid", { pubdate: invalid, date: parsed }, "2026-12-09T10:00:00.000Z"],
+		["parsed date over raw CET", { pubdate: parsed, "rss:pubdate": cet }, "2026-12-09T10:00:00.000Z"],
+		["raw CET", { "rss:pubdate": cet }, "2026-12-09T14:11:16.000Z"],
+		["raw CEST", { "rss:pubdate": { "#": "Wed, 09 Jun 2027 15:11:16 CEST" } }, "2027-06-09T13:11:16.000Z"],
+		["raw Atom CET", { "atom:published": cet }, "2026-12-09T14:11:16.000Z"],
+		["raw Dublin Core CET", { "dc:date": cet }, "2026-12-09T14:11:16.000Z"],
+		["raw Atom updated CET", { "atom:updated": cet }, "2026-12-09T14:11:16.000Z"],
+		["raw CET with trailing whitespace", { "rss:pubdate": { "#": "Wed, 09 Dec 2026 15:11:16 CET " } }, "2026-12-09T14:11:16.000Z"],
+		["raw CEST with trailing whitespace", { "rss:pubdate": { "#": "Wed, 09 Jun 2027 15:11:16 CEST " } }, "2027-06-09T13:11:16.000Z"],
+		["no date", {}, null],
+		["only invalid dates", { pubdate: invalid, date: invalid }, null],
+		["an unknown zone", { "rss:pubdate": { "#": "Wed, 09 Dec 2026 15:11:16 BST" } }, null]
+	])("uses %s", (_name, dateFields, expected) => {
+		expect(normalizeFeedItem(feedItem(dateFields))?.pubdate ?? null).toBe(expected);
+	});
+
+	it.each(["h1", "h2", "h3", "h4", "h5", "h6"])("keeps the case of a %s heading in the description", (tag) => {
+		const description = `<p>Intro</p><${tag}>What is suspend to RAM?</${tag}><p>Text</p>`;
+		const item = normalizeFeedItem(feedItem({ pubdate: parsed, description }));
+		expect(item.description).toContain("What is suspend to RAM?");
 	});
 });

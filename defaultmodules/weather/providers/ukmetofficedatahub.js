@@ -1,9 +1,9 @@
-const Log = require("logger");
-const { getSunTimes } = require("../provider-utils");
-const WeatherProvider = require("../weatherprovider");
+import Log from "logger";
+import { getSunTimes } from "../provider-utils.js";
+import WeatherProvider from "../weatherprovider.js";
 
 /**
- * UK Met Office Data Hub provider
+ * Provides weather data from the UK Met Office Data Hub.
  * For more information: https://www.metoffice.gov.uk/services/data/datapoint/notifications/weather-datahub
  *
  * Data available:
@@ -14,6 +14,11 @@ const WeatherProvider = require("../weatherprovider");
  * Free accounts limited to 360 requests/day per service (once every 4 minutes)
  */
 class UkMetOfficeDataHubProvider extends WeatherProvider {
+
+	/**
+	 * Creates a UK Met Office Data Hub provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 		this.config = {
@@ -27,6 +32,10 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Initializes the fetcher after validating the API key.
+	 * @returns {void}
+	 */
 	initialize () {
 		if (!this.config.apiKey || this.config.apiKey === "YOUR_API_KEY_HERE") {
 			Log.error("[ukmetofficedatahub] No API key configured");
@@ -42,6 +51,10 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		this.#initializeFetcher();
 	}
 
+	/**
+	 * Initializes the JSON fetcher for the configured weather type.
+	 * @returns {void}
+	 */
 	#initializeFetcher () {
 		const forecastType = this.#getForecastType();
 		const url = this.#getUrl(forecastType);
@@ -57,6 +70,10 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		}, (data) => this.#handleResponse(data));
 	}
 
+	/**
+	 * Gets the API forecast type for the configured weather type.
+	 * @returns {string} The Data Hub forecast type.
+	 */
 	#getForecastType () {
 		switch (this.config.type) {
 			case "hourly":
@@ -70,12 +87,22 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Builds the Data Hub forecast URL.
+	 * @param {string} forecastType The Data Hub forecast type.
+	 * @returns {string} The API URL.
+	 */
 	#getUrl (forecastType) {
 		const base = this.config.apiBase.endsWith("/") ? this.config.apiBase : `${this.config.apiBase}/`;
 		const queryStrings = `?latitude=${this.config.lat}&longitude=${this.config.lon}&includeLocationName=true`;
 		return `${base}${forecastType}${queryStrings}`;
 	}
 
+	/**
+	 * Processes a Data Hub API response.
+	 * @param {object} data The API response data.
+	 * @returns {void}
+	 */
 	#handleResponse (data) {
 		if (!data || !data.features || !data.features[0] || !data.features[0].properties || !data.features[0].properties.timeSeries || data.features[0].properties.timeSeries.length === 0) {
 			Log.error("[ukmetofficedatahub] No usable data received");
@@ -117,6 +144,11 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Converts hourly Data Hub data into the current weather object.
+	 * @param {object} data The API response data.
+	 * @returns {object|null} The normalized current weather object.
+	 */
 	#generateCurrent (data) {
 		const timeSeries = data.features[0].properties.timeSeries;
 		const now = new Date();
@@ -129,18 +161,18 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 			if (now >= forecastTime && now < oneHourLater) {
 				const current = {
 					date: forecastTime,
-					temperature: hour.screenTemperature || null,
-					minTemperature: hour.minScreenAirTemp || null,
-					maxTemperature: hour.maxScreenAirTemp || null,
-					windSpeed: hour.windSpeed10m || null,
-					windFromDirection: hour.windDirectionFrom10m || null,
+					temperature: hour.screenTemperature ?? null,
+					minTemperature: hour.minScreenAirTemp ?? null,
+					maxTemperature: hour.maxScreenAirTemp ?? null,
+					windSpeed: hour.windSpeed10m ?? null,
+					windFromDirection: hour.windDirectionFrom10m ?? null,
 					weatherType: this.#convertWeatherType(hour.significantWeatherCode),
-					humidity: hour.screenRelativeHumidity || null,
+					humidity: hour.screenRelativeHumidity ?? null,
 					rain: hour.totalPrecipAmount || 0,
 					snow: hour.totalSnowAmount || 0,
 					precipitationAmount: (hour.totalPrecipAmount || 0) + (hour.totalSnowAmount || 0),
-					precipitationProbability: hour.probOfPrecipitation || null,
-					feelsLikeTemp: hour.feelsLikeTemperature || null,
+					precipitationProbability: hour.probOfPrecipitation ?? null,
+					feelsLikeTemp: hour.feelsLikeTemperature ?? null,
 					sunrise: null,
 					sunset: null
 				};
@@ -158,16 +190,16 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		const firstHour = timeSeries[0];
 		const current = {
 			date: new Date(firstHour.time),
-			temperature: firstHour.screenTemperature || null,
-			windSpeed: firstHour.windSpeed10m || null,
-			windFromDirection: firstHour.windDirectionFrom10m || null,
+			temperature: firstHour.screenTemperature ?? null,
+			windSpeed: firstHour.windSpeed10m ?? null,
+			windFromDirection: firstHour.windDirectionFrom10m ?? null,
 			weatherType: this.#convertWeatherType(firstHour.significantWeatherCode),
-			humidity: firstHour.screenRelativeHumidity || null,
+			humidity: firstHour.screenRelativeHumidity ?? null,
 			rain: firstHour.totalPrecipAmount || 0,
 			snow: firstHour.totalSnowAmount || 0,
 			precipitationAmount: (firstHour.totalPrecipAmount || 0) + (firstHour.totalSnowAmount || 0),
-			precipitationProbability: firstHour.probOfPrecipitation || null,
-			feelsLikeTemp: firstHour.feelsLikeTemperature || null,
+			precipitationProbability: firstHour.probOfPrecipitation ?? null,
+			feelsLikeTemp: firstHour.feelsLikeTemperature ?? null,
 			sunrise: null,
 			sunset: null
 		};
@@ -179,6 +211,11 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		return current;
 	}
 
+	/**
+	 * Converts Data Hub data into daily weather objects.
+	 * @param {object} data The API response data.
+	 * @returns {object[]} Normalized daily weather objects.
+	 */
 	#generateDaily (data) {
 		const timeSeries = data.features[0].properties.timeSeries;
 		const days = [];
@@ -193,18 +230,18 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 			if (forecastDate >= today) {
 				days.push({
 					date: new Date(day.time),
-					minTemperature: day.nightMinScreenTemperature || null,
-					maxTemperature: day.dayMaxScreenTemperature || null,
-					temperature: day.dayMaxScreenTemperature || null,
-					windSpeed: day.midday10MWindSpeed || null,
-					windFromDirection: day.midday10MWindDirection || null,
+					minTemperature: day.nightMinScreenTemperature ?? null,
+					maxTemperature: day.dayMaxScreenTemperature ?? null,
+					temperature: day.dayMaxScreenTemperature ?? null,
+					windSpeed: day.midday10MWindSpeed ?? null,
+					windFromDirection: day.midday10MWindDirection ?? null,
 					weatherType: this.#convertWeatherType(day.daySignificantWeatherCode),
-					humidity: day.middayRelativeHumidity || null,
+					humidity: day.middayRelativeHumidity ?? null,
 					rain: day.dayProbabilityOfRain || 0,
 					snow: day.dayProbabilityOfSnow || 0,
 					precipitationAmount: 0,
-					precipitationProbability: day.dayProbabilityOfPrecipitation || null,
-					feelsLikeTemp: day.dayMaxFeelsLikeTemp || null
+					precipitationProbability: day.dayProbabilityOfPrecipitation ?? null,
+					feelsLikeTemp: day.dayMaxFeelsLikeTemp ?? null
 				});
 			}
 		}
@@ -212,6 +249,11 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 		return days;
 	}
 
+	/**
+	 * Converts Data Hub data into hourly weather objects.
+	 * @param {object} data The API response data.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	#generateHourly (data) {
 		const timeSeries = data.features[0].properties.timeSeries;
 		const hours = [];
@@ -227,15 +269,15 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 			hours.push({
 				date: new Date(hour.time),
 				temperature: temp,
-				windSpeed: hour.windSpeed10m || null,
-				windFromDirection: hour.windDirectionFrom10m || null,
+				windSpeed: hour.windSpeed10m ?? null,
+				windFromDirection: hour.windDirectionFrom10m ?? null,
 				weatherType: this.#convertWeatherType(hour.significantWeatherCode),
-				humidity: hour.screenRelativeHumidity || null,
+				humidity: hour.screenRelativeHumidity ?? null,
 				rain: hour.totalPrecipAmount || 0,
 				snow: hour.totalSnowAmount || 0,
 				precipitationAmount: (hour.totalPrecipAmount || 0) + (hour.totalSnowAmount || 0),
-				precipitationProbability: hour.probOfPrecipitation || null,
-				feelsLikeTemp: hour.feelsLikeTemp || null
+				precipitationProbability: hour.probOfPrecipitation ?? null,
+				feelsLikeTemp: hour.feelsLikeTemp ?? null
 			});
 		}
 
@@ -287,4 +329,4 @@ class UkMetOfficeDataHubProvider extends WeatherProvider {
 
 }
 
-module.exports = UkMetOfficeDataHubProvider;
+export default UkMetOfficeDataHubProvider;

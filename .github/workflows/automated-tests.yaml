@@ -54,13 +54,25 @@ jobs:
         run: |
           node --run install-mm:dev
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
+    env:
+      TZ: ${{ matrix.timezone }}
     strategy:
       matrix:
-        node-version: [22.x, 24.x, 26.x]
+        include:
+          - node-version: 22.x
+            test-script: test
+            timezone: UTC
+          - node-version: 24.x
+            test-script: test
+            timezone: America/New_York
+          - node-version: 26.x
+            test-script: test:coverage
+            timezone: Pacific/Auckland
     steps:
       - name: Install electron dependencies and labwc
+        timeout-minutes: 10
         run: |
           sudo apt-get update
           sudo apt-get install -y libnss3 libasound2t64 labwc
@@ -88,4 +100,4 @@ jobs:
       - name: "Run tests"
         run: |
           export WAYLAND_DISPLAY=wayland-0
-          node --run test
+          node --run ${{ matrix.test-script }}

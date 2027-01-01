@@ -1,12 +1,12 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const helmet = require("helmet");
-const express = require("express");
-const {
+import fs from "node:fs";
+import path from "node:path";
+import helmet from "helmet";
+import express from "express";
+import {
 	setupTranslationTestEnvironment,
 	TRANSLATOR_MODULE_URL,
 	resetTranslatorState
-} = require("../../utils/translation_test_environment");
+} from "../../utils/translation_test_environment.mjs";
 
 /**
  * Create a fresh Translator state for each test.
@@ -22,7 +22,7 @@ const getFreshTranslator = async () => {
 describe("Translator", () => {
 	let server;
 	const sockets = new Set();
-	const translationTestData = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "tests", "mocks", "translation_test.json"), "utf8"));
+	const translationTestData = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "..", "..", "..", "tests", "mocks", "translation_test.json"), "utf8"));
 
 	beforeAll(() => {
 		const app = express();
@@ -31,7 +31,7 @@ describe("Translator", () => {
 			res.header("Access-Control-Allow-Origin", "*");
 			next();
 		});
-		app.use("/translations", express.static(path.join(__dirname, "..", "..", "..", "tests", "mocks")));
+		app.use("/translations", express.static(path.join(import.meta.dirname, "..", "..", "..", "tests", "mocks")));
 
 		server = app.listen(3001);
 
@@ -162,7 +162,7 @@ describe("Translator", () => {
 			const file = "translation_test.json";
 
 			await Translator.load(mmm, file, false);
-			const json = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "tests", "mocks", file), "utf8"));
+			const json = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "..", "..", "..", "tests", "mocks", file), "utf8"));
 			expect(Translator.translations[mmm.name]).toEqual(json);
 		});
 
@@ -171,7 +171,7 @@ describe("Translator", () => {
 			const file = "translation_test.json";
 
 			await Translator.load(mmm, file, true);
-			const json = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "tests", "mocks", file), "utf8"));
+			const json = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "..", "..", "..", "tests", "mocks", file), "utf8"));
 			expect(Translator.translationsFallback[mmm.name]).toEqual(json);
 		});
 
@@ -212,6 +212,54 @@ describe("Translator", () => {
 
 			expect(Translator.coreTranslations).toEqual({});
 			expect(Translator.coreTranslationsFallback).toEqual(en);
+		});
+	});
+
+	describe("loadCoreTranslations with an uppercase region", () => {
+		it("should find the language", async () => {
+			const Translator = await getFreshTranslator();
+			global.translations = { "pt-br": "http://localhost:3001/translations/translation_test.json" };
+			await Translator.loadCoreTranslations("pt-BR");
+
+			expect(Translator.coreTranslations).toEqual(translationTestData);
+		});
+	});
+
+	describe("loadCoreTranslations with a regional language", () => {
+		const file = "http://localhost:3001/translations/translation_test.json";
+
+		it("should use the base language if the region has no translation", async () => {
+			const Translator = await getFreshTranslator();
+			global.translations = { en: "http://localhost:3001/translations/missing.json", fr: file };
+			await Translator.loadCoreTranslations("fr-CA");
+
+			expect(Translator.coreTranslations).toEqual(translationTestData);
+		});
+
+		it("should prefer the exact language over the base language", async () => {
+			const Translator = await getFreshTranslator();
+			global.translations = { pt: "http://localhost:3001/translations/missing.json", "pt-br": file };
+			await Translator.loadCoreTranslations("pt-br");
+
+			expect(Translator.coreTranslations).toEqual(translationTestData);
+		});
+
+		it("should use English for en-gb", async () => {
+			const Translator = await getFreshTranslator();
+			global.translations = { en: file, de: "http://localhost:3001/translations/missing.json" };
+			await Translator.loadCoreTranslations("en-gb");
+
+			expect(Translator.coreTranslations).toEqual(translationTestData);
+			expect(Translator.coreTranslationsFallback).toEqual(translationTestData);
+		});
+
+		it("should load only the core fallback if the base language is missing, too", async () => {
+			const Translator = await getFreshTranslator();
+			global.translations = { en: file, "zh-cn": file };
+			await Translator.loadCoreTranslations("zh-hk");
+
+			expect(Translator.coreTranslations).toEqual({});
+			expect(Translator.coreTranslationsFallback).toEqual(translationTestData);
 		});
 	});
 

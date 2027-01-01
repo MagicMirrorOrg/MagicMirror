@@ -1,14 +1,19 @@
-const Log = require("logger");
-const { getSunTimes, isDayTime, getDateString, convertKmhToMs, cardinalToDegrees } = require("../provider-utils");
-const WeatherProvider = require("../weatherprovider");
-const HTTPFetcher = require("#http_fetcher");
+import Log from "logger";
+import { getSunTimes, isDayTime, getDateString, convertKmhToMs, cardinalToDegrees } from "../provider-utils.js";
+import WeatherProvider from "../weatherprovider.js";
+import HTTPFetcher from "../../../js/http_fetcher.mjs";
 
 /**
- * Server-side weather provider for Weather.gov (US National Weather Service)
- * Note: Only works for US locations, no API key required
+ * Weather provider for Weather.gov (US National Weather Service).
+ * Only works for US locations and does not require an API key.
  * https://weather-gov.github.io/api/general-faqs
  */
 class WeatherGovProvider extends WeatherProvider {
+
+	/**
+	 * Creates a Weather.gov provider.
+	 * @param {object} config The provider configuration.
+	 */
 	constructor (config) {
 		super();
 		this.config = {
@@ -31,6 +36,10 @@ class WeatherGovProvider extends WeatherProvider {
 		this.stationObsURL = null;
 	}
 
+	/**
+	 * Initializes API URLs and the data fetcher.
+	 * @returns {Promise<void>}
+	 */
 	async initialize () {
 		// Add small random delay to prevent all instances from starting simultaneously
 		// This reduces parallel DNS lookups which can cause EAI_AGAIN errors
@@ -60,6 +69,11 @@ class WeatherGovProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Categorizes an initialization error and whether it is retryable.
+	 * @param {Error & {cause?: Error}} error The initialization error.
+	 * @returns {{message: string, isRetryable: boolean}} Error details.
+	 */
 	#categorizeError (error) {
 		const cause = error.cause || error;
 		const code = cause.code || "";
@@ -89,12 +103,20 @@ class WeatherGovProvider extends WeatherProvider {
 		};
 	}
 
+	/**
+	 * Stops scheduled initialization retries and fetch work.
+	 * @returns {void}
+	 */
 	stop () {
 		super.stop();
 		clearTimeout(this.initRetryTimer);
 		this.initRetryTimer = null;
 	}
 
+	/**
+	 * Resolves the forecast and observation URLs from Weather.gov.
+	 * @returns {Promise<void>}
+	 */
 	async #fetchWeatherGovURLs () {
 		// Step 1: Get grid point data
 		const pointsUrl = `${this.config.apiBase}${this.config.lat},${this.config.lon}`;
@@ -160,6 +182,10 @@ class WeatherGovProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Initializes the fetcher for the selected weather type.
+	 * @returns {void}
+	 */
 	#initializeFetcher () {
 		let url;
 
@@ -191,6 +217,11 @@ class WeatherGovProvider extends WeatherProvider {
 		}, (data) => this.#handleResponse(data));
 	}
 
+	/**
+	 * Processes a Weather.gov API response.
+	 * @param {object} data The API response data.
+	 * @returns {void}
+	 */
 	#handleResponse (data) {
 		try {
 			let weatherData;
@@ -233,12 +264,17 @@ class WeatherGovProvider extends WeatherProvider {
 		}
 	}
 
+	/**
+	 * Converts current observation data into a weather object.
+	 * @param {object} currentWeatherData Current observation properties.
+	 * @returns {object} The normalized weather object.
+	 */
 	#generateWeatherObjectFromCurrentWeather (currentWeatherData) {
 		const current = {};
 
 		current.date = new Date(currentWeatherData.timestamp);
 		current.temperature = currentWeatherData.temperature.value;
-		current.windSpeed = currentWeatherData.windSpeed.value; // Observations are already in m/s
+		current.windSpeed = convertKmhToMs(currentWeatherData.windSpeed.value); // Observations are in km/h
 		current.windFromDirection = currentWeatherData.windDirection.value;
 		current.minTemperature = currentWeatherData.minTemperatureLast24Hours?.value;
 		current.maxTemperature = currentWeatherData.maxTemperatureLast24Hours?.value;
@@ -255,17 +291,36 @@ class WeatherGovProvider extends WeatherProvider {
 		}
 
 		// Calculate sunrise/sunset (not provided by weather.gov)
-		const { sunrise, sunset } = getSunTimes(current.date, this.config.lat, this.config.lon);
+		const { sunrise, sunset, alwaysDown } = getSunTimes(current.date, this.config.lat, this.config.lon);
 		current.sunrise = sunrise;
 		current.sunset = sunset;
 
 		// Determine if daytime
-		const isDay = isDayTime(current.date, current.sunrise, current.sunset);
+		const isDay = isDayTime(current.date, current.sunrise, current.sunset, alwaysDown);
 		current.weatherType = this.#convertWeatherType(currentWeatherData.textDescription, isDay);
 
 		return current;
 	}
 
+	/**
+	 * Get the calendar day of a forecast period as it is at the forecast location.
+	 * The API gives `startTime` with the location's own UTC offset (for example "2026-02-06T16:00:00-05:00").
+	 * Reading the day from that text keeps the grouping independent of the timezone of the
+	 * computer running MagicMirror. Without such a text the timezone of the computer is used.
+	 * @param {string} startTime The `startTime` of a forecast period.
+	 * @param {Date} date The same moment as a Date.
+	 * @returns {string} The day as "YYYY-MM-DD" at the forecast location.
+	 */
+	#getLocalDay (startTime, date) {
+		const match = (/^(\d{4}-\d{2}-\d{2})T/u).exec(startTime);
+		return match ? match[1] : getDateString(date);
+	}
+
+	/**
+	 * Converts forecast periods into daily weather objects.
+	 * @param {object[]} forecasts Weather.gov forecast periods.
+	 * @returns {object[]} Normalized daily weather objects.
+	 */
 	#generateWeatherObjectsFromForecast (forecasts) {
 		const days = [];
 		let minTemp = [];
@@ -275,7 +330,8 @@ class WeatherGovProvider extends WeatherProvider {
 
 		for (const forecast of forecasts) {
 			const forecastDate = new Date(forecast.startTime);
-			const dateStr = getDateString(forecastDate);
+			const dateStr = this.#getLocalDay(forecast.startTime, forecastDate);
+			const precipitationProbability = forecast.probabilityOfPrecipitation?.value ?? null;
 
 			if (date !== dateStr) {
 				// New day
@@ -291,14 +347,18 @@ class WeatherGovProvider extends WeatherProvider {
 				date = dateStr;
 
 				weather.date = forecastDate;
-				weather.precipitationProbability = forecast.probabilityOfPrecipitation?.value ?? 0;
+				weather.precipitationProbability = precipitationProbability;
 				weather.weatherType = this.#convertWeatherType(forecast.shortForecast, forecast.isDaytime);
 			}
 
-			// Update weather type for daytime hours (8am-5pm)
-			const hour = forecastDate.getHours();
-			if (hour >= 8 && hour <= 17) {
-				weather.weatherType = this.#convertWeatherType(forecast.shortForecast, forecast.isDaytime);
+			// A day can start with an "Overnight" period, so prefer the weather type of the daytime period
+			if (forecast.isDaytime) {
+				weather.weatherType = this.#convertWeatherType(forecast.shortForecast, forecast.isDaytime) ?? weather.weatherType;
+			}
+
+			// A missing probability is not the same as 0%, so it stays null when no period of the day has one
+			if (precipitationProbability !== null) {
+				weather.precipitationProbability = Math.max(weather.precipitationProbability, precipitationProbability);
 			}
 
 			minTemp.push(forecast.temperature);
@@ -315,6 +375,11 @@ class WeatherGovProvider extends WeatherProvider {
 		return days;
 	}
 
+	/**
+	 * Converts forecast periods into hourly weather objects.
+	 * @param {object[]} forecasts Weather.gov hourly forecast periods.
+	 * @returns {object[]} Normalized hourly weather objects.
+	 */
 	#generateWeatherObjectsFromHourly (forecasts) {
 		const hours = [];
 
@@ -341,6 +406,12 @@ class WeatherGovProvider extends WeatherProvider {
 		return hours;
 	}
 
+	/**
+	 * Converts a Weather.gov description into a MagicMirror weather type.
+	 * @param {string} weatherType The Weather.gov weather description.
+	 * @param {boolean} isDaytime Whether the forecast period is daytime.
+	 * @returns {string|null} The normalized MagicMirror weather type.
+	 */
 	#convertWeatherType (weatherType, isDaytime) {
 		// https://w1.weather.gov/xml/current_obs/weather.php
 
@@ -376,4 +447,4 @@ class WeatherGovProvider extends WeatherProvider {
 	}
 }
 
-module.exports = WeatherGovProvider;
+export default WeatherGovProvider;

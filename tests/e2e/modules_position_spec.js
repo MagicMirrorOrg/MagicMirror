@@ -1,4 +1,4 @@
-const helpers = require("./helpers/global-setup");
+import * as helpers from "./helpers/global-setup.mjs";
 
 const getPage = () => helpers.getPage();
 

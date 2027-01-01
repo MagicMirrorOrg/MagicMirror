@@ -60,6 +60,114 @@ describe("UKMetOfficeDataHubProvider", () => {
 		UKMetOfficeDataHubProvider = module.default || module;
 	});
 
+	it.each([
+		["current observation", "current", -1, "windDirectionFrom10m"],
+		["current fallback", "current", -120, "windDirectionFrom10m"],
+		["daily forecast", "forecast", 1440, "midday10MWindDirection"],
+		["hourly forecast", "hourly", 60, "windDirectionFrom10m"]
+	])("should preserve a north wind (0 degrees) in the %s", (label, type, offsetMinutes, field) => {
+		const provider = new UKMetOfficeDataHubProvider({ apiKey: "test-key", type });
+		const onData = vi.fn();
+		provider.setCallbacks(onData, vi.fn());
+		const time = new Date(Date.now() + offsetMinutes * 60_000).toISOString();
+		const data = { features: [{ properties: { timeSeries: [{ time, [field]: 0 }] } }] };
+		vi.spyOn(provider, "_createJSONFetcher").mockImplementation((options, onResponse) => onResponse(data));
+
+		provider.initialize();
+
+		const [weather] = onData.mock.calls[0];
+		expect((Array.isArray(weather) ? weather[0] : weather).windFromDirection).toBe(0);
+	});
+
+	it.each([
+		["current observation", "current", -1, "feelsLikeTemperature"],
+		["current fallback", "current", -120, "feelsLikeTemperature"],
+		["daily forecast", "forecast", 1440, "dayMaxFeelsLikeTemp"],
+		["hourly forecast", "hourly", 60, "feelsLikeTemp"]
+	])("should preserve zero feels-like temperature in the %s", (label, type, offsetMinutes, field) => {
+		const provider = new UKMetOfficeDataHubProvider({ apiKey: "test-key", type });
+		const onData = vi.fn();
+		provider.setCallbacks(onData, vi.fn());
+		const time = new Date(Date.now() + offsetMinutes * 60_000).toISOString();
+		const data = { features: [{ properties: { timeSeries: [{ time, [field]: 0 }] } }] };
+		vi.spyOn(provider, "_createJSONFetcher").mockImplementation((options, onResponse) => onResponse(data));
+
+		provider.initialize();
+
+		const [weather] = onData.mock.calls[0];
+		expect((Array.isArray(weather) ? weather[0] : weather).feelsLikeTemp).toBe(0);
+	});
+
+	it.each([
+		["current observation", "current", -1, { screenTemperature: 0, minScreenAirTemp: 0, maxScreenAirTemp: 0 }, { temperature: 0, minTemperature: 0, maxTemperature: 0 }],
+		["first hour fallback", "current", -120, { screenTemperature: 0 }, { temperature: 0 }],
+		["freezing high", "forecast", 1440, { dayMaxScreenTemperature: 0, nightMinScreenTemperature: -3 }, { temperature: 0, maxTemperature: 0, minTemperature: -3 }],
+		["freezing low", "daily", 1440, { nightMinScreenTemperature: 0 }, { temperature: null, maxTemperature: null, minTemperature: 0 }],
+		["missing readings", "current", -1, { screenTemperature: null }, { temperature: null, minTemperature: null, maxTemperature: null }]
+	])("distinguishes zero from a missing temperature in the %s", (label, type, offsetMinutes, readings, expected) => {
+		const provider = new UKMetOfficeDataHubProvider({ apiKey: "test-key", type });
+		const onData = vi.fn();
+		provider.setCallbacks(onData, vi.fn());
+		const time = new Date(Date.now() + offsetMinutes * 60_000).toISOString();
+		const data = { features: [{ properties: { timeSeries: [{ time, ...readings }] } }] };
+		vi.spyOn(provider, "_createJSONFetcher").mockImplementation((options, onResponse) => onResponse(data));
+
+		provider.initialize();
+
+		const [weather] = onData.mock.calls[0];
+		expect(Array.isArray(weather) ? weather[0] : weather).toMatchObject(expected);
+	});
+
+	it.each([
+		[
+			"current observation",
+			"current",
+			-1,
+			{ windSpeed10m: 0, windDirectionFrom10m: 0, screenRelativeHumidity: 0, probOfPrecipitation: 0 },
+			{ windSpeed: 0, windFromDirection: 0, humidity: 0, precipitationProbability: 0 }
+		],
+		[
+			"first hour fallback",
+			"current",
+			-120,
+			{ windSpeed10m: 0, windDirectionFrom10m: 0, screenRelativeHumidity: 0, probOfPrecipitation: 0 },
+			{ windSpeed: 0, windFromDirection: 0, humidity: 0, precipitationProbability: 0 }
+		],
+		[
+			"daily forecast",
+			"forecast",
+			1440,
+			{ midday10MWindSpeed: 0, midday10MWindDirection: 0, middayRelativeHumidity: 0, dayProbabilityOfPrecipitation: 0 },
+			{ windSpeed: 0, windFromDirection: 0, humidity: 0, precipitationProbability: 0 }
+		],
+		[
+			"hourly forecast",
+			"hourly",
+			60,
+			{ windSpeed10m: 0, windDirectionFrom10m: 0, screenRelativeHumidity: 0, probOfPrecipitation: 0 },
+			{ windSpeed: 0, windFromDirection: 0, humidity: 0, precipitationProbability: 0 }
+		],
+		[
+			"missing readings",
+			"current",
+			-1,
+			{ windSpeed10m: null, windDirectionFrom10m: null, screenRelativeHumidity: null, probOfPrecipitation: null },
+			{ windSpeed: null, windFromDirection: null, humidity: null, precipitationProbability: null }
+		]
+	])("preserves zero wind, humidity, and precipitation probability in the %s", (label, type, offsetMinutes, readings, expected) => {
+		const provider = new UKMetOfficeDataHubProvider({ apiKey: "test-key", type });
+		const onData = vi.fn();
+		provider.setCallbacks(onData, vi.fn());
+		const time = new Date(Date.now() + offsetMinutes * 60_000).toISOString();
+		const data = { features: [{ properties: { timeSeries: [{ time, ...readings }] } }] };
+		vi.spyOn(provider, "_createJSONFetcher").mockImplementation((options, onResponse) => onResponse(data));
+
+		provider.initialize();
+
+		const [weather] = onData.mock.calls[0];
+		expect(Array.isArray(weather) ? weather[0] : weather).toMatchObject(expected);
+	});
+
 	describe("Constructor & Configuration", () => {
 		it("should set config values from params", () => {
 			const provider = new UKMetOfficeDataHubProvider({
