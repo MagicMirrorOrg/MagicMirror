@@ -1,6 +1,5 @@
 import express from "express";
 import Log from "logger";
-import { replaceSecretPlaceholder } from "#server_functions";
 
 /**
  * Check if a config entry belongs to a module. The configured name may include
@@ -10,24 +9,6 @@ import { replaceSecretPlaceholder } from "#server_functions";
  * @returns {boolean} True if the entry belongs to the module.
  */
 const isConfigOfModule = (moduleConfig, moduleName) => moduleConfig.module?.split("/").at(-1) === moduleName;
-
-/**
- * Determine which secrets a module is allowed to restore. A module may only
- * restore the `**SECRET_***` placeholders that appear in its own config — the
- * exact inverse of how the config is redacted before it is sent to the browser.
- * @param {string} moduleName - Name of the module.
- * @returns {Set<string>} The secret names the module may restore.
- */
-const getAllowedSecrets = (moduleName) => {
-	const modules = global.configRedacted?.modules || [];
-	const moduleConfigs = modules.filter((m) => isConfigOfModule(m, moduleName));
-	const allowed = new Set();
-	// Stringify the config to easily find all expected **SECRET_*** placeholders
-	for (const [, secretName] of JSON.stringify(moduleConfigs).matchAll(/\*\*(SECRET_[^*]+)\*\*/g)) {
-		allowed.add(secretName);
-	}
-	return allowed;
-};
 
 /**
  * Provides the base lifecycle and communication API for server-side modules.
@@ -130,22 +111,8 @@ class NodeHelper {
 		Log.log(`Connecting socket for: ${this.name}`);
 
 		io.of(this.name).on("connection", (socket) => {
-			// register catch all.
 			socket.onAny((notification, payload) => {
-				if (payload && typeof payload === "object") {
-					try {
-						// Calculate exactly which secrets this module is allowed to receive
-						const allowedSecrets = getAllowedSecrets(this.name);
-						// Expand only these safe, module-specific secrets in the payload
-						const payloadStr = replaceSecretPlaceholder(JSON.stringify(payload), allowedSecrets);
-						this.socketNotificationReceived(notification, JSON.parse(payloadStr));
-					} catch (e) {
-						Log.error("Error substituting variables in payload: ", e);
-						this.socketNotificationReceived(notification, payload);
-					}
-				} else {
-					this.socketNotificationReceived(notification, payload);
-				}
+				this.socketNotificationReceived(notification, payload);
 			});
 		});
 	}

@@ -5,13 +5,11 @@ const expandSecretPlaceholders = (value) => (typeof value === "string"
 	: value);
 
 /**
- * Resolves configured entries without trusting the browser's copy of the configuration.
+ * Resolves active module instances without trusting their browser-side configuration.
  * @param {string} moduleName Module name used in the configuration.
- * @param {string} collectionName Name of the module config array.
- * @param {object[]} defaultEntries Entries used when the collection is omitted.
- * @returns {{ entryId: string, moduleIndex: number, entry: object, config: object }[]} Matched server entries.
+ * @returns {{ moduleId: string, moduleIndex: number, browserConfig: object, config: object }[]} Matched module configurations.
  */
-export const getConfiguredModuleEntries = (moduleName, collectionName, defaultEntries = []) => {
+export const getConfiguredModules = (moduleName) => {
 	const serverModules = global.config?.modules || [];
 	const browserModules = global.configRedacted?.modules || serverModules;
 	const isActiveModule = (moduleConfig) => moduleConfig.module !== undefined
@@ -27,8 +25,24 @@ export const getConfiguredModuleEntries = (moduleName, collectionName, defaultEn
 			return [];
 		}
 
-		const browserConfig = browserModule.config || {};
-		const serverConfig = serverModule.config || {};
+		return [{
+			moduleId: String(moduleIndex),
+			moduleIndex,
+			browserConfig: browserModule.config || {},
+			config: serverModule.config || {}
+		}];
+	});
+};
+
+/**
+ * Resolves configured entries without trusting the browser's copy of the configuration.
+ * @param {string} moduleName Module name used in the configuration.
+ * @param {string} collectionName Name of the module config array.
+ * @param {object[]} defaultEntries Entries used when the collection is omitted.
+ * @returns {{ entryId: string, moduleIndex: number, entry: object, config: object }[]} Matched server entries.
+ */
+export const getConfiguredModuleEntries = (moduleName, collectionName, defaultEntries = []) => {
+	return getConfiguredModules(moduleName).flatMap(({ moduleIndex, browserConfig, config: serverConfig }) => {
 		const browserEntries = browserConfig[collectionName] === undefined ? defaultEntries : browserConfig[collectionName];
 		const serverEntries = serverConfig[collectionName] === undefined ? defaultEntries : serverConfig[collectionName];
 		const entriesMatch = Array.isArray(browserEntries) && Array.isArray(serverEntries)

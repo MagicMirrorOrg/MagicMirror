@@ -24,13 +24,14 @@ describe("NodeHelper of a module in a subfolder", () => {
 		expect(helper.getServerModuleConfig()).toEqual({ apiKey: "real value" });
 	});
 
-	it("should restore the secrets of the module", () => {
+	it("does not restore secrets from socket payloads", () => {
 		let receive;
 		const socket = { onAny: (callback) => { receive = callback; } };
 		helper.setSocketIO({ of: () => ({ on: (event, callback) => callback(socket) }) });
+		const payload = { apiKey: "**SECRET_SUBFOLDER_TEST**", other: "**SECRET_OTHER**" };
 
-		receive("CONFIG", { apiKey: "**SECRET_SUBFOLDER_TEST**", other: "**SECRET_OTHER**" });
+		receive("CONFIG", payload);
 
-		expect(helper.socketNotificationReceived).toHaveBeenCalledWith("CONFIG", { apiKey: "real value", other: "**SECRET_OTHER**" });
+		expect(helper.socketNotificationReceived).toHaveBeenCalledWith("CONFIG", payload);
 	});
 });
