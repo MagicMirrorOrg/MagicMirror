@@ -163,6 +163,16 @@ const CalendarUtils = {
 	},
 
 	/**
+	 * Determines whether an event is over. Such events are only listed with broadcastPastEvents and pastDaysCount.
+	 * @param {moment.Moment} endMoment The event end.
+	 * @param {moment.Moment} now The current moment.
+	 * @returns {boolean} True when the event has ended.
+	 */
+	hasEnded (endMoment, now) {
+		return endMoment.isSameOrBefore(now);
+	},
+
+	/**
 	 * Checks whether the given dateFormat already contains time components.
 	 * @param {string} dateFormat The moment.js date format.
 	 * @returns {boolean} True when dateFormat includes time tokens.
@@ -246,7 +256,7 @@ const CalendarUtils = {
 			return timeText;
 		}
 
-		if (config.getRelative > 0 && eventStartDateMoment.isBefore(now)) {
+		if (config.getRelative > 0 && eventStartDateMoment.isBefore(now) && !CalendarUtils.hasEnded(eventEndDateMoment, now)) {
 			return CalendarUtils.capFirst(
 				translate("RUNNING", {
 					fallback: `${translate("RUNNING")} {timeUntilEnd}`,
@@ -273,7 +283,10 @@ const CalendarUtils = {
 	 * @returns {string} The time text.
 	 */
 	buildRelativeTimeText (event, eventStartDateMoment, eventEndDateMoment, now, config, translate) {
-		if (eventStartDateMoment.isSameOrAfter(now) || (event.fullDayEvent && eventEndDateMoment.diff(now, "days") === 0)) {
+		const hasEnded = CalendarUtils.hasEnded(eventEndDateMoment, now);
+		const isLastDay = !hasEnded && eventEndDateMoment.diff(now, "days") === 0;
+
+		if (eventStartDateMoment.isSameOrAfter(now) || hasEnded || (event.fullDayEvent && isLastDay)) {
 			let timeText;
 
 			if (!config.hideTime && !event.fullDayEvent) {
@@ -281,18 +294,21 @@ const CalendarUtils = {
 				timeText = `${CalendarUtils.capFirst(eventStartDateMoment.calendar(null, { sameElse: config.dateFormat }))}`;
 			} else {
 				Log.debug("[calendar] event full day or hidden");
+				const dateFormat = event.fullDayEvent ? config.fullDayEventDateFormat : config.dateFormat;
 				timeText = `${CalendarUtils.capFirst(
 					eventStartDateMoment.calendar(null, {
 						sameDay: config.showTimeToday ? "LT" : `[${translate("TODAY")}]`,
 						nextDay: `[${translate("TOMORROW")}]`,
 						nextWeek: "dddd",
-						sameElse: event.fullDayEvent ? config.fullDayEventDateFormat : config.dateFormat
+						lastDay: `[${translate("YESTERDAY")}]`,
+						lastWeek: dateFormat,
+						sameElse: dateFormat
 					})
 				)}`;
 			}
 
 			if (event.fullDayEvent) {
-				if (event.today || (event.fullDayEvent && eventEndDateMoment.diff(now, "days") === 0)) {
+				if (event.today || isLastDay) {
 					timeText = CalendarUtils.capFirst(translate("TODAY"));
 				} else if (event.dayBeforeYesterday) {
 					if (translate("DAYBEFOREYESTERDAY") !== "DAYBEFOREYESTERDAY") {

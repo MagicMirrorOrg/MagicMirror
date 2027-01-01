@@ -279,6 +279,31 @@ describe("Calendar utils tests", () => {
 				const event = makeEvent(start, end, { fullDayEvent: true, dayAfterTomorrow: true });
 				expect(CalendarUtils.buildRelativeTimeText(event, start, end, now, baseConfig, translate)).toBe("Thursday");
 			});
+
+			it("shows how long ago a past timed event was", () => {
+				const start = now.clone().subtract(21, "hours");
+				const end = start.clone().add(1, "hour");
+				expect(CalendarUtils.buildRelativeTimeText(makeEvent(start, end, { yesterday: true }), start, end, now, baseConfig, translate)).toBe("21 hours ago");
+			});
+
+			it("shows the day of past full-day events", () => {
+				const textFor = (daysAgo, extra) => {
+					const start = now.clone().subtract(daysAgo, "days").startOf("day");
+					const end = start.clone().add(1, "day");
+					return CalendarUtils.buildRelativeTimeText(makeEvent(start, end, { fullDayEvent: true, ...extra }), start, end, now, baseConfig, translate);
+				};
+				expect(textFor(1, { yesterday: true })).toBe("Yesterday");
+				// no translation for the day before yesterday
+				expect(textFor(2, { dayBeforeYesterday: true })).toBe("Dec 30th");
+				expect(textFor(4)).toBe("Dec 28th");
+			});
+
+			it("shows 'Today' on the last day of a multi-day full-day event", () => {
+				const start = now.clone().subtract(1, "day").startOf("day");
+				const end = start.clone().add(2, "days");
+				const event = makeEvent(start, end, { fullDayEvent: true, yesterday: true });
+				expect(CalendarUtils.buildRelativeTimeText(event, start, end, now, baseConfig, translate)).toBe("Today");
+			});
 		});
 
 		describe("buildAbsoluteTimeText", () => {
@@ -309,6 +334,14 @@ describe("Calendar utils tests", () => {
 				const start = now.clone().add(2, "days");
 				const end = start.clone().add(1, "hour");
 				expect(CalendarUtils.buildAbsoluteTimeText(makeEvent(start, end), start, end, now, { ...baseConfig, getRelative: 0 }, translate)).toBe("In 2 days");
+			});
+
+			it("does not show past timed events as running", () => {
+				const start = now.clone().subtract(21, "hours");
+				const end = start.clone().add(1, "hour");
+				const event = makeEvent(start, end, { yesterday: true });
+				expect(CalendarUtils.buildAbsoluteTimeText(event, start, end, now, baseConfig, translate)).toBe("21 hours ago");
+				expect(CalendarUtils.buildAbsoluteTimeText(event, start, end, now, { ...baseConfig, urgency: 0 }, translate)).toBe("Dec 31st");
 			});
 
 			it("shows the full-day range and relative labels", () => {
