@@ -84,6 +84,32 @@ describe("WeatherbitProvider", () => {
 	});
 
 	describe("Current Weather Parsing", () => {
+		const parseCurrent = (fields) => {
+			const provider = new WeatherbitProvider({ apiKey: "test-key", type: "current" });
+			const onData = vi.fn();
+			provider.setCallbacks(onData, vi.fn());
+			vi.spyOn(provider, "_createJSONFetcher").mockImplementation((options, onResponse) => {
+				onResponse({ data: [{ ...currentData.data[0], ...fields }] });
+			});
+			provider.initialize();
+			return onData.mock.calls[0][0];
+		};
+
+		it.each([
+			["America/New_York", "2026-02-06T21:25Z", "11:59", "22:21", "2026-02-06T11:59Z", "2026-02-06T22:21Z"],
+			["America/New_York", "2026-06-03T01:00Z", "09:58", "00:26", "2026-06-02T09:58Z", "2026-06-03T00:26Z"],
+			["Asia/Tokyo", "2026-06-02T03:00Z", "19:26", "10:51", "2026-06-01T19:26Z", "2026-06-02T10:51Z"]
+		])("should read sun times as UTC on the local day in %s at %s", (timezone, observed, sunrise, sunset, expectedSunrise, expectedSunset) => {
+			const weather = parseCurrent({ timezone, ts: Date.parse(observed) / 1000, sunrise, sunset });
+
+			expect(weather.sunrise).toEqual(new Date(expectedSunrise));
+			expect(weather.sunset).toEqual(new Date(expectedSunset));
+		});
+
+		it("should keep missing sun times as null", () => {
+			expect(parseCurrent({ sunrise: null, sunset: null })).toMatchObject({ temperature: 1, sunrise: null, sunset: null });
+		});
+
 		it("should parse current weather data", async () => {
 			const provider = new WeatherbitProvider({
 				apiKey: "test-key",
