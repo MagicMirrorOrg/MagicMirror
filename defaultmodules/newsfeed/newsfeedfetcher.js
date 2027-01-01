@@ -88,7 +88,8 @@ class NewsfeedFetcher {
 			return;
 		}
 
-		this.items = [];
+		// Other feeds can trigger a broadcast while this one is loading, so keep the previous items until the new ones are complete.
+		const items = [];
 		const parser = new FeedParser();
 
 		parser.on("data", (item) => {
@@ -97,7 +98,7 @@ class NewsfeedFetcher {
 				logFeedWarnings: this.logFeedWarnings
 			});
 			if (normalizedItem) {
-				this.items.push(normalizedItem);
+				items.push(normalizedItem);
 			}
 		});
 
@@ -118,6 +119,7 @@ class NewsfeedFetcher {
 				? response.body
 				: stream.Readable.fromWeb(response.body);
 			await stream.promises.pipeline(nodeStream, iconv.decodeStream(this.encoding), parser);
+			this.items = items;
 			this.broadcastItems();
 		} catch (error) {
 			Log.error(`${this.url} - Stream processing failed: ${error.message}`);

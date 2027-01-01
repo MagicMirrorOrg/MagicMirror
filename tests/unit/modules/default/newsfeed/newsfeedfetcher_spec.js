@@ -10,6 +10,20 @@ const feedResponse = (fetcher, xml = xmlContent) => new Promise((resolve) => {
 	fetcher.httpFetcher.emit("response", { body: Readable.from([xml]) });
 });
 
+// Response body that delivers `head`, then waits until the test resumes or breaks the download.
+const pausedBody = (head) => {
+	const paused = Promise.withResolvers();
+	const rest = Promise.withResolvers();
+	const body = Readable.from((async function *() {
+		yield head;
+		paused.resolve();
+		yield await rest.promise;
+	})());
+	// setImmediate lets the delivered chunk get through the parser first.
+	const reached = paused.promise.then(() => new Promise((resolve) => setImmediate(resolve)));
+	return { body, reached, resume: rest.resolve, fail: rest.reject };
+};
+
 describe("NewsfeedFetcher", () => {
 	it("parses all items from the test fixture", async () => {
 		const fetcher = new NewsfeedFetcher("http://test.example/feed", 60000, "UTF-8", false);
@@ -175,5 +189,39 @@ describe("NewsfeedFetcher", () => {
 			expect(item.url).not.toContain("/cors?url=");
 			expect(item).not.toHaveProperty("useCorsProxy");
 		}
+	});
+
+	it("keeps the previous items while an update is still downloading", async () => {
+		const fetcher = new NewsfeedFetcher("http://test.example/feed", 60000, "UTF-8", false);
+		await feedResponse(fetcher);
+		const xml = xmlContent.replace("<title>QPanel 0.13.0</title>", "<title>QPanel 0.14.0</title>");
+		const split = xml.indexOf("</item>") + "</item>".length;
+		const download = pausedBody(xml.slice(0, split));
+		const received = new Promise((resolve) => fetcher.onReceive(() => resolve(fetcher.items)));
+
+		fetcher.httpFetcher.emit("response", { body: download.body });
+		await download.reached;
+		const titlesDuringDownload = fetcher.items.map((item) => item.title);
+		download.resume(xml.slice(split));
+		const updatedItems = await received;
+
+		expect(titlesDuringDownload).toHaveLength(10);
+		expect(titlesDuringDownload[0]).toBe("QPanel 0.13.0");
+		expect(updatedItems).toHaveLength(10);
+		expect(updatedItems[0].title).toBe("QPanel 0.14.0");
+	});
+
+	it("keeps the previous items when the download breaks off", async () => {
+		const fetcher = new NewsfeedFetcher("http://test.example/feed", 60000, "UTF-8", false);
+		const previousItems = [...await feedResponse(fetcher)];
+		const download = pausedBody(xmlContent.slice(0, xmlContent.indexOf("</item>") + "</item>".length));
+		const error = new Promise((resolve) => fetcher.onError((_fetcher, info) => resolve(info)));
+
+		fetcher.httpFetcher.emit("response", { body: download.body });
+		await download.reached;
+		download.fail(new Error("connection reset"));
+
+		await expect(error).resolves.toMatchObject({ errorType: "PARSE_ERROR" });
+		expect(fetcher.items).toEqual(previousItems);
 	});
 });
