@@ -220,6 +220,47 @@ describe("BuienradarProvider", () => {
 		});
 	});
 
+	describe("Time Zones", () => {
+		const fetchWeather = (type, days) => {
+			const provider = new BuienradarProvider({ locationId: 2759794, type });
+			const onData = vi.fn();
+			provider.setCallbacks(onData, vi.fn());
+			vi.spyOn(provider, "_createJSONFetcher").mockImplementation((options, onResponse) => onResponse({ days }));
+			provider.initialize();
+			return onData.mock.calls[0][0];
+		};
+
+		it.each([
+			["winter", "2026-12-30T08:50:41", "2026-12-30T16:35:15", "2026-12-30T07:50:41.000Z", "2026-12-30T15:35:15.000Z"],
+			["summer", "2026-07-01T05:21:30", "2026-07-01T22:05:58", "2026-07-01T03:21:30.000Z", "2026-07-01T20:05:58.000Z"]
+		])("should read sunrise and sunset as Dutch local time in %s", (_, sunrise, sunset, expectedSunrise, expectedSunset) => {
+			const days = [{ date: `${sunrise.slice(0, 10)}T00:00:00`, sunrise, sunset }];
+
+			for (const weather of [fetchWeather("current", days), fetchWeather("daily", days)[0]]) {
+				expect(weather.sunrise.toISOString()).toBe(expectedSunrise);
+				expect(weather.sunset.toISOString()).toBe(expectedSunset);
+			}
+		});
+
+		it("should keep hours without a UTC field and respect explicit offsets", () => {
+			const hours = [{ datetime: "2026-07-01T06:30:00.123" }, { datetime: "2026-07-01T07:30:00+02:00" }];
+			expect(fetchWeather("hourly", [{ hours }]).map(({ date }) => date.toISOString())).toEqual(["2026-07-01T04:30:00.123Z", "2026-07-01T05:30:00.000Z"]);
+		});
+
+		it("should use the UTC time of the hours", () => {
+			const days = [{
+				hours: [
+					{ datetime: "2026-12-30T19:00:00", datetimeutc: "2026-12-30T18:00:00", temperature: 7 },
+					{ datetime: "2026-12-30T20:00:00", datetimeutc: "2026-12-30T19:00:00", temperature: 5 }
+				]
+			}];
+			vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-30T19:05:00Z"));
+
+			expect(fetchWeather("current", days).temperature).toBe(5);
+			expect(fetchWeather("hourly", days).map(({ date }) => date.toISOString())).toEqual(["2026-12-30T18:00:00.000Z", "2026-12-30T19:00:00.000Z"]);
+		});
+	});
+
 	describe("Error Handling", () => {
 		it("should call error callback on invalid API response", async () => {
 			const provider = new BuienradarProvider({ locationId: 6275, type: "current" });
