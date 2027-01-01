@@ -36,14 +36,20 @@ describe("utils", () => {
 		originalReadFileSync = fs.readFileSync;
 
 		vi.spyOn(fs, "readFileSync").mockImplementation((fileName, ...args) => {
-			if (fileName === "index.html") {
-				return "<div class=\"region top_bar\"></div>\n<div class=\"region lower_third\"></div>";
+			if (fileName === path.resolve(import.meta.dirname, "../../../index.html")) {
+				return `
+					<div class="region top bar"></div><!-- <div class="region hidden area"></div> -->
+					<div class="region lower third"></div><div class="region side left extra"></div>
+					<!--
+						<div class="region hidden multiline"></div>
+					-->
+					<div class="region top bar"></div>
+				`;
 			}
 
 			return originalReadFileSync.call(fs, fileName, ...args);
 		});
 
-		vi.spyOn(fs, "writeFileSync").mockImplementation(() => {});
 		vi.spyOn(Log, "info").mockImplementation(() => {});
 		vi.spyOn(Log, "warn").mockImplementation(() => {});
 		vi.spyOn(Log, "error").mockImplementation(() => {});
@@ -62,6 +68,12 @@ describe("utils", () => {
 			]);
 		}).not.toThrow();
 		expect(Log.error).not.toHaveBeenCalled();
+	});
+
+	it("ignores commented positions and preserves extra classes", () => {
+		const { fullConf } = loadConfigWithModules([{ module: "clock", position: "side_left extra" }]);
+		expect(fullConf.modulePositions).toEqual(["top_bar", "lower_third", "side_left extra"]);
+		expect(Log.warn).not.toHaveBeenCalled();
 	});
 
 	it("keeps config __dirname relative to the process working directory", () => {
