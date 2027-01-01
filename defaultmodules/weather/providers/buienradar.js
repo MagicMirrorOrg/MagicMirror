@@ -4,6 +4,7 @@ import WeatherProvider from "../weatherprovider.js";
 const BUIENRADAR_API_BASE = "https://forecast.buienradar.nl/2.0/forecast";
 const ERROR_TRANSLATION_KEY = "MODULE_ERROR_UNSPECIFIED";
 const TIMESTAMP_HAS_TIME_ZONE = /[zZ]|[+-]\d{2}:?\d{2}$/;
+const BUIENRADAR_TIME_ZONE = "Europe/Amsterdam";
 
 // Mapping from Buienradar icon code to weather-icons class names (https://erikflowers.github.io/weather-icons/).
 // Icon filenames use the Buienradar code: https://cdn.buienradar.nl/resources/images/icons/weather/30x30/a.png
@@ -177,10 +178,10 @@ class BuienradarProvider extends WeatherProvider {
 		const closestHour = this.#getClosestHour(day.hours ?? []);
 		const weather = this.#parseHour(closestHour);
 
-		const sunrise = this.#parseDate(day.sunrise);
+		const sunrise = this.#parseLocalTime(day.sunrise);
 		if (sunrise) weather.sunrise = sunrise;
 
-		const sunset = this.#parseDate(day.sunset);
+		const sunset = this.#parseLocalTime(day.sunset);
 		if (sunset) weather.sunset = sunset;
 
 		const minTemperature = this.#parseNumber(day.mintemp);
@@ -251,10 +252,10 @@ class BuienradarProvider extends WeatherProvider {
 
 		this.#applyPrecipitation(weather, day);
 
-		const sunrise = this.#parseDate(day.sunrise);
+		const sunrise = this.#parseLocalTime(day.sunrise);
 		if (sunrise) weather.sunrise = sunrise;
 
-		const sunset = this.#parseDate(day.sunset);
+		const sunset = this.#parseLocalTime(day.sunset);
 		if (sunset) weather.sunset = sunset;
 
 		weather.weatherType = this.#convertWeatherType(day.iconcode);
@@ -270,7 +271,7 @@ class BuienradarProvider extends WeatherProvider {
 	#parseHour (hour) {
 		const weather = {};
 
-		const date = this.#parseDate(hour.datetime);
+		const date = this.#parseDate(hour.datetimeutc) ?? this.#parseLocalTime(hour.datetime);
 		if (date) weather.date = date;
 
 		const temperature = this.#parseNumber(hour.temperature);
@@ -329,7 +330,7 @@ class BuienradarProvider extends WeatherProvider {
 		let closestDiff = Number.POSITIVE_INFINITY;
 
 		for (const hour of hours) {
-			const date = this.#parseDate(hour.datetime);
+			const date = this.#parseDate(hour.datetimeutc) ?? this.#parseLocalTime(hour.datetime);
 			if (!date) continue;
 
 			const diff = Math.abs(date.getTime() - now);
@@ -360,7 +361,7 @@ class BuienradarProvider extends WeatherProvider {
 	}
 
 	/**
-	 * Parses a Buienradar date value.
+	 * Parses a Buienradar date value, in UTC unless it has another time zone.
 	 * @param {string|number|Date} value The source date value.
 	 * @returns {Date|null} The parsed date, or null when invalid.
 	 */
@@ -370,6 +371,20 @@ class BuienradarProvider extends WeatherProvider {
 		const text = `${value}`;
 		const date = new Date(TIMESTAMP_HAS_TIME_ZONE.test(text) ? text : `${text}Z`);
 		return Number.isNaN(date.getTime()) ? null : date;
+	}
+
+	/**
+	 * Parses a Buienradar time as Dutch local time, unless it has a time zone.
+	 * @param {string} value The source time value.
+	 * @returns {Date|null} The parsed date, or null when invalid.
+	 */
+	#parseLocalTime (value) {
+		const date = this.#parseDate(value);
+		if (!date || typeof value !== "string" || TIMESTAMP_HAS_TIME_ZONE.test(value)) return date;
+
+		const localTime = Date.parse(`${date.toLocaleString("sv-SE", { timeZone: BUIENRADAR_TIME_ZONE })}Z`);
+		const offset = localTime - Math.floor(date.getTime() / 1000) * 1000;
+		return new Date(date.getTime() - offset);
 	}
 
 	/**
