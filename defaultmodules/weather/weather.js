@@ -103,18 +103,14 @@ Module.register("weather", {
 			this.config.showHumidity = this.config.showHumidity ? "wind" : "none";
 		}
 
-		// All providers run server-side: use stable identifier so reconnects don't spawn duplicate HTTPFetchers
-		this.instanceId = this.identifier;
+		// The module index is stable across reconnects and maps to the server-owned config.
+		this.instanceId = String(this.data.index);
 
 		if (window.initWeatherTheme) window.initWeatherTheme(this);
 
 		Log.log(`[weather] Initializing server-side provider with instance ID: ${this.instanceId}`);
 
-		this.sendSocketNotification("INIT_WEATHER", {
-			instanceId: this.instanceId,
-			weatherProvider: this.config.weatherProvider,
-			...this.config
-		});
+		this.sendSocketNotification("INIT_WEATHER", this.instanceId);
 
 		// Server-driven fetching - no client-side scheduling needed
 
@@ -124,11 +120,7 @@ Module.register("weather", {
 
 	// Cleanup on module hide/suspend
 	stop () {
-		if (this.instanceId) {
-			this.sendSocketNotification("STOP_WEATHER", {
-				instanceId: this.instanceId
-			});
-		}
+		if (this.instanceId) this.sendSocketNotification("STOP_WEATHER", this.instanceId);
 	},
 
 	// Override notification handler.

@@ -2,6 +2,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import NodeHelper from "node_helper";
 import Log from "logger";
+import { getConfiguredModules } from "../../js/module_config.mjs";
 
 const providersDir = path.join(import.meta.dirname, "providers");
 
@@ -13,15 +14,41 @@ export default NodeHelper.create({
 		Log.log(`Starting node helper for: ${this.name}`);
 	},
 
-	socketNotificationReceived (notification, payload) {
-		if (notification === "INIT_WEATHER") {
-			Log.log(`Received INIT_WEATHER for instance ${payload.instanceId}`);
-			this.initWeatherProvider(payload);
-		} else if (notification === "STOP_WEATHER") {
-			Log.log(`Received STOP_WEATHER for instance ${payload.instanceId}`);
-			this.stopWeatherProvider(payload.instanceId);
+	async socketNotificationReceived (notification, payload) {
+		if (notification === "INIT_WEATHER" && typeof payload === "string") {
+			const config = this.getConfiguredWeather(payload);
+			if (!config) {
+				Log.warn(`Cannot match INIT_WEATHER instance ${payload}`);
+				return;
+			}
+			Log.log(`Received INIT_WEATHER for instance ${payload}`);
+			await this.initWeatherProvider(config);
+		} else if (notification === "STOP_WEATHER" && typeof payload === "string") {
+			if (!this.getConfiguredWeather(payload)) return;
+			Log.log(`Received STOP_WEATHER for instance ${payload}`);
+			this.stopWeatherProvider(payload);
 		}
-		// FETCH_WEATHER is no longer needed - HTTPFetcher handles periodic fetching
+	},
+
+	/**
+	 * Resolves a public instance ID to its server-owned weather configuration.
+	 * @param {string} instanceId Public module instance ID.
+	 * @returns {object|undefined} Provider configuration, or undefined for an unknown ID.
+	 */
+	getConfiguredWeather (instanceId) {
+		const configuredModule = getConfiguredModules(this.name).find(({ moduleId }) => moduleId === instanceId);
+		if (!configuredModule) return undefined;
+		return {
+			weatherProvider: "openweathermap",
+			type: "current",
+			lang: global.config?.language ?? "en",
+			updateInterval: 10 * 60 * 1000,
+			maxNumberOfDays: 5,
+			maxEntries: 5,
+			initialLoadDelay: 0,
+			...configuredModule.config,
+			instanceId
+		};
 	},
 
 	/**
