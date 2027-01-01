@@ -56,15 +56,20 @@ jobs:
   test:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    env:
+      TZ: ${{ matrix.timezone }}
     strategy:
       matrix:
         include:
           - node-version: 22.x
             test-script: test
+            timezone: UTC
           - node-version: 24.x
             test-script: test
+            timezone: America/New_York
           - node-version: 26.x
             test-script: test:coverage
+            timezone: Pacific/Auckland
     steps:
       - name: Install electron dependencies and labwc
         timeout-minutes: 10

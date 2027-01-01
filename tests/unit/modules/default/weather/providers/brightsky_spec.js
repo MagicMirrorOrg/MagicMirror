@@ -34,8 +34,7 @@ const toIsoWithOffset = (date) => {
  * @returns {object[]} Weather records
  */
 const buildRecords = (start, hours, overrides = () => ({})) => Array.from({ length: hours }, (_, index) => {
-	const date = new Date(start);
-	date.setHours(start.getHours() + index);
+	const date = new Date(start.getTime() + index * 60 * 60 * 1000);
 	return {
 		timestamp: toIsoWithOffset(date),
 		temperature: 10 + index * 0.1,
@@ -257,9 +256,9 @@ describe("BrightSkyProvider", () => {
 
 		it("should pick the most severe icon when daytime icons are tied", async () => {
 			vi.useFakeTimers({ toFake: ["Date"] });
-			vi.setSystemTime(new Date(2026, 9, 3, 8));
+			vi.setSystemTime(new Date("2026-10-03T00:00:00Z"));
 			mockApi({
-				weather: buildRecords(new Date(2026, 9, 3, 11), 4, (index) => ({ icon: index < 2 ? "cloudy" : "rain" }))
+				weather: buildRecords(new Date("2026-10-03T07:00:00Z"), 4, (index) => ({ icon: index < 2 ? "cloudy" : "rain" }))
 			});
 
 			const provider = new BrightSkyProvider({ lat: 48.83, lon: 9.07, type: "forecast", maxNumberOfDays: 1 });
