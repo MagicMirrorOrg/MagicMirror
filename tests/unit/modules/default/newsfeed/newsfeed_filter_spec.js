@@ -51,6 +51,18 @@ describe("newsfeed item limit", () => {
 		expect(newsfeed.newsItems[0]).toMatchObject({ title, description });
 	});
 
+	it("should remove tags from descriptions that are hidden at first", () => {
+		Object.assign(newsfeed.config, { removeStartTags: "both", startTags: ["[live] "], removeEndTags: "both", endTags: [" [ad]"] });
+		newsfeed.isShowingDescription = false;
+
+		newsfeed.generateFeed({
+			"0:0": [{ ...createItem("[live] News [ad]", 2), description: "[live] Text [ad]" }, createItem("No description", 1)]
+		});
+
+		expect(newsfeed.newsItems[0]).toMatchObject({ title: "News", description: "Text" });
+		expect(newsfeed.newsItems[1].description).toBe("");
+	});
+
 	it("should allow per-feed ignoreOldItems: false to override module ignoreOldItems: true", () => {
 		vi.useFakeTimers();
 		try {

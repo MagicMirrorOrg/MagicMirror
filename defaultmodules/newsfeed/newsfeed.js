@@ -189,6 +189,7 @@ Module.register("newsfeed", {
 		return {
 			loaded: true,
 			config: this.config,
+			isShowingDescription: this.isShowingDescription,
 			sourceTitle: item.sourceTitle,
 			publishDate: moment(new Date(item.pubdate)).fromNow(),
 			title: item.title,
@@ -276,11 +277,9 @@ Module.register("newsfeed", {
 			}
 
 			if (this.config.removeStartTags === "description" || this.config.removeStartTags === "both") {
-				if (this.isShowingDescription) {
-					for (const startTag of this.config.startTags) {
-						if (item.description.slice(0, startTag.length) === startTag) {
-							item.description = item.description.slice(startTag.length, item.description.length);
-						}
+				for (const startTag of this.config.startTags) {
+					if (item.description.slice(0, startTag.length) === startTag) {
+						item.description = item.description.slice(startTag.length, item.description.length);
 					}
 				}
 			}
@@ -295,7 +294,7 @@ Module.register("newsfeed", {
 					}
 				}
 
-				if (this.config.removeEndTags !== "title" && this.isShowingDescription) {
+				if (this.config.removeEndTags !== "title") {
 					for (const endTag of this.config.endTags) {
 						if (item.description.slice(-endTag.length) === endTag) {
 							item.description = item.description.slice(0, -endTag.length);
