@@ -152,7 +152,10 @@ const accessDenialReason = (req, whitelist, trustedProxies, allowedOrigins, allo
 			Log.warn("Could not determine client IP from trusted proxy headers");
 			return "Client IP could not be determined";
 		}
-		if (!isIpInList(clientIp, whitelist)) return `IP ${clientIp} is not allowed`;
+		if (!isIpInList(clientIp, whitelist)) {
+			const safeClientIp = String(clientIp).replace(/[\r\n]/g, "");
+			return `IP ${safeClientIp} is not allowed`;
+		}
 	}
 
 	return null;
