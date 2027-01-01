@@ -4,6 +4,21 @@ import CalendarUtils from "../../../../../defaultmodules/calendar/calendarutils.
 globalThis.moment = moment;
 
 describe("Calendar utils tests", () => {
+	describe("getEventState", () => {
+		const now = moment("2026-01-01T12:00:00");
+
+		it.each([
+			["upcoming", 1, 2],
+			["upcoming", 0, 1],
+			["upcoming", 0, 0],
+			["running", -1, 1],
+			["ended", -2, -1],
+			["ended", -1, 0]
+		])("returns '%s' for an event from %i to %i hours from now", (state, start, end) => {
+			expect(CalendarUtils.getEventState(now.clone().add(start, "hours"), now.clone().add(end, "hours"), now)).toBe(state);
+		});
+	});
+
 	describe("capFirst", () => {
 		const words = {
 			rodrigo: "Rodrigo",
@@ -342,6 +357,13 @@ describe("Calendar utils tests", () => {
 				const event = makeEvent(start, end, { yesterday: true });
 				expect(CalendarUtils.buildAbsoluteTimeText(event, start, end, now, baseConfig, translate)).toBe("21 hours ago");
 				expect(CalendarUtils.buildAbsoluteTimeText(event, start, end, now, { ...baseConfig, urgency: 0 }, translate)).toBe("Dec 31st");
+			});
+
+			it("shows the start date, not today, for a past multi-day full-day event", () => {
+				const start = now.clone().subtract(5, "days").startOf("day");
+				const end = start.clone().add(2, "days");
+				const event = makeEvent(start, end, { fullDayEvent: true });
+				expect(CalendarUtils.buildAbsoluteTimeText(event, start, end, now, baseConfig, translate)).toBe("Dec 27th");
 			});
 
 			it("shows the full-day range and relative labels", () => {

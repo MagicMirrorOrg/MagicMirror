@@ -163,13 +163,18 @@ const CalendarUtils = {
 	},
 
 	/**
-	 * Determines whether an event is over. Such events are only listed with broadcastPastEvents and pastDaysCount.
+	 * Determines whether an event is still to come, running or over.
+	 * Events that are over are only listed with broadcastPastEvents and pastDaysCount.
+	 * @param {moment.Moment} startMoment The event start.
 	 * @param {moment.Moment} endMoment The event end.
 	 * @param {moment.Moment} now The current moment.
-	 * @returns {boolean} True when the event has ended.
+	 * @returns {"upcoming"|"running"|"ended"} The state of the event.
 	 */
-	hasEnded (endMoment, now) {
-		return endMoment.isSameOrBefore(now);
+	getEventState (startMoment, endMoment, now) {
+		if (startMoment.isSameOrAfter(now)) {
+			return "upcoming";
+		}
+		return endMoment.isAfter(now) ? "running" : "ended";
 	},
 
 	/**
@@ -212,6 +217,7 @@ const CalendarUtils = {
 	 * @returns {string} The time text.
 	 */
 	buildAbsoluteTimeText (event, eventStartDateMoment, eventEndDateMoment, now, config, translate) {
+		const eventState = CalendarUtils.getEventState(eventStartDateMoment, eventEndDateMoment, now);
 		let timeText = CalendarUtils.capFirst(eventStartDateMoment.format(config.dateFormat));
 
 		if (config.showEnd && (!config.showEndsOnlyWithDuration || CalendarUtils.hasEventDuration(event))) {
@@ -228,7 +234,7 @@ const CalendarUtils = {
 
 			if (config.showEnd && !config.showEndsOnlyWithDuration && !eventStartDateMoment.isSame(adjustedEndMoment, "d")) {
 				timeText += `-${CalendarUtils.capFirst(adjustedEndMoment.format(config.fullDayEventDateFormat))}`;
-			} else if (!eventStartDateMoment.isSame(adjustedEndMoment, "d") && eventStartDateMoment.isBefore(now)) {
+			} else if (!eventStartDateMoment.isSame(adjustedEndMoment, "d") && eventState === "running") {
 				timeText = CalendarUtils.capFirst(now.format(config.fullDayEventDateFormat));
 			}
 
@@ -256,7 +262,7 @@ const CalendarUtils = {
 			return timeText;
 		}
 
-		if (config.getRelative > 0 && eventStartDateMoment.isBefore(now) && !CalendarUtils.hasEnded(eventEndDateMoment, now)) {
+		if (config.getRelative > 0 && eventState === "running") {
 			return CalendarUtils.capFirst(
 				translate("RUNNING", {
 					fallback: `${translate("RUNNING")} {timeUntilEnd}`,
@@ -283,10 +289,10 @@ const CalendarUtils = {
 	 * @returns {string} The time text.
 	 */
 	buildRelativeTimeText (event, eventStartDateMoment, eventEndDateMoment, now, config, translate) {
-		const hasEnded = CalendarUtils.hasEnded(eventEndDateMoment, now);
-		const isLastDay = !hasEnded && eventEndDateMoment.diff(now, "days") === 0;
+		const eventState = CalendarUtils.getEventState(eventStartDateMoment, eventEndDateMoment, now);
+		const isLastDay = eventState !== "ended" && eventEndDateMoment.diff(now, "days") === 0;
 
-		if (eventStartDateMoment.isSameOrAfter(now) || hasEnded || (event.fullDayEvent && isLastDay)) {
+		if (eventState !== "running" || (event.fullDayEvent && isLastDay)) {
 			let timeText;
 
 			if (!config.hideTime && !event.fullDayEvent) {
