@@ -1,6 +1,8 @@
 import ipaddr from "ipaddr.js";
 import Log from "./logger.mjs";
 
+const sanitizeForLog = (value) => String(value).replace(/[\r\n\x00-\x1F\x7F]/g, "");
+
 /**
  * Checks if a client IP matches any entry in the whitelist
  * @param {string} clientIp - The IP address to check
@@ -23,12 +25,12 @@ const isIpInList = (clientIp, whitelist) => {
 				const allowedAddr = ipaddr.process(entry);
 				return addr.toString() === allowedAddr.toString();
 			} catch {
-				Log.warn(`Invalid whitelist entry: ${entry}`);
+				Log.warn(`Invalid whitelist entry: ${sanitizeForLog(entry)}`);
 				return false;
 			}
 		});
 	} catch {
-		Log.warn(`Failed to parse client IP: ${clientIp}`);
+		Log.warn(`Failed to parse client IP: ${sanitizeForLog(clientIp)}`);
 		return false;
 	}
 };
