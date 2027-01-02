@@ -4,11 +4,18 @@ This document describes how collaborators of this repository should work togethe
 
 ## Pull Requests
 
+### Target branch `develop`
+
 - never merge your own PRs
 - never merge without someone having approved (approving and merging by the same person is allowed)
 - wait for all approvals requested (or the author decides something different in the comments)
+- PRs into `develop` should use **Squash and merge**
+
+### Target branch `master`
+
 - merge to `master` only for releases or other urgent issues (update notification is only triggered by tags)
 - merges to `master` should be tagged with the `mastermerge` label so that the test runs through
+- use **Create a merge commit** for every release PR from `develop` to `master`
 
 ## Issues
 
@@ -16,6 +23,9 @@ This document describes how collaborators of this repository should work togethe
 - unrelated issues (e.g. related to a third-party module) are closed immediately with a comment to open an issue in the module repository or to discuss this further in the forum or Discord
 
 ## Releases
+
+In commands below, replace `<central-remote>` with the local remote name that
+points to the relevant central `MagicMirrorOrg` repository.
 
 Releases are done by:
 
@@ -51,9 +61,10 @@ Releases are done by:
   - [ ] triage findings: if non-critical, continue the release; if critical and unclear, check with other maintainers and postpone the release if needed
   - [ ] if a finding is a false positive, dismiss it in the CodeQL alert with a short explanation
 - [ ] if the new PR shows merge conflicts:
-  - [ ] check that `git log --first-parent --format=%s -5 upstream/master` shows nothing but `Release …` commits (no hotfixes); otherwise merge `master` normally and resolve the conflicts by hand instead of the next step
-  - [ ] on `develop` run `git fetch upstream && git merge -s ours upstream/master` and push (`upstream` = `MagicMirrorOrg/MagicMirror`)
-- [ ] after PR tests run without issues, merge the PR
+  - [ ] run `git fetch <central-remote> master`
+  - [ ] check that `git log --first-parent --format=%s -5 FETCH_HEAD` shows nothing but `Release …` commits (no hotfixes); otherwise merge `master` normally and resolve the conflicts by hand instead of the next step
+  - [ ] on `develop` run `git merge -s ours FETCH_HEAD && git push`
+- [ ] after PR tests run without issues, select **Create a merge commit** and merge the PR
 - [ ] edit draft release with name `v2.xx.0`
   - [ ] set corresponding version tag `v2.xx.0` (with `Select tag` and then `Create new tag`)
   - [ ] update release link in `Compare to previous Release` by replacing `develop` with the new tag `v2.xx.0`
@@ -62,6 +73,7 @@ Releases are done by:
 ### Draft new development release
 
 - [ ] check out `develop` branch
+- [ ] run `git pull && git fetch <central-remote> master && git merge FETCH_HEAD && git push` to merge `master` into `develop`
 - [ ] update `package.json` and `package-lock.json` to reflect correct version number `2.xx.0-develop`
 - [ ] commit and push `develop` branch
 - [ ] if the new release will be in January, update the year in `LICENSE.md`
@@ -72,9 +84,10 @@ Releases are done by:
 
 - [ ] on the `develop` branch, update `package.json` and `package-lock.json` to reflect correct version number `2.xx.0`, commit the changes with message `Prepare Release 2.xx.0` and push the commit
 - [ ] create a pull request from `develop` to `master` with title `Release v2.xx.0`
-- [ ] after successful test run via GitHub Actions: squash merge the pull request to `master`
+- [ ] after successful test run via GitHub Actions: select **Create a merge commit** and merge the pull request to `master`
 - [ ] verify the updated documentation site is live
 - [ ] create/publish a release in the documentation repository for the same version (`v2.xx.0`)
+- [ ] on `develop`, run `git pull && git fetch <central-remote> master && git merge FETCH_HEAD && git push`
 - [ ] update `package.json` and `package-lock.json` in the `develop` branch to reflect the next version number `2.xx.0-develop`
 - [ ] commit and push `develop` branch
 
