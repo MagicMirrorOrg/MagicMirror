@@ -28,6 +28,8 @@ const BrowserWindow = electron.BrowserWindow;
  * be closed automatically when the JavaScript object is garbage collected.
  */
 let mainWindow;
+let rendererCrashCount = 0;
+let rendererReloadTimer = null;
 
 /**
  * Create and show the main browser window.
@@ -136,6 +138,27 @@ const createWindow = () => {
 		mainWindow = null;
 	});
 
+	mainWindow.webContents.on("did-finish-load", () => {
+		rendererCrashCount = 0;
+	});
+
+	// Auto-recover if the Chromium renderer process crashes or is OOM-killed
+	mainWindow.webContents.on("render-process-gone", (event, details) => {
+		if (process.env.mmTestMode || details.reason === "clean-exit") return;
+		rendererCrashCount += 1;
+		const delayMs = Math.min(30000, 3000 * 2 ** (rendererCrashCount - 1));
+		Log.error(`Renderer process gone (${details.reason}, exitCode=${details.exitCode}); recreating window in ${delayMs}ms...`);
+		if (rendererReloadTimer) clearTimeout(rendererReloadTimer);
+		rendererReloadTimer = setTimeout(() => {
+			rendererReloadTimer = null;
+			if (mainWindow && !mainWindow.isDestroyed()) {
+				mainWindow.destroy();
+			} else if (!mainWindow) {
+				createWindow();
+			}
+		}, delayMs);
+	});
+
 	//remove response headers that prevent sites of being embedded into iframes if configured
 	mainWindow.webContents.session.webRequest.onHeadersReceived((details, callback) => {
 		let curHeaders = details.responseHeaders;
@@ -189,6 +212,10 @@ app.on("activate", () => {
  */
 app.on("before-quit", async (event) => {
 	Log.log("Shutting down server...");
+	if (rendererReloadTimer) {
+		clearTimeout(rendererReloadTimer);
+		rendererReloadTimer = null;
+	}
 	event.preventDefault();
 	setTimeout(() => {
 		process.exit(0);
