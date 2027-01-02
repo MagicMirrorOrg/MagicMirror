@@ -107,7 +107,9 @@ const CalendarUtils = {
 	titleTransform (title, titleReplace, year = new Date().getFullYear()) {
 		let transformedTitle = title;
 		for (const tr in titleReplace) {
-			const transform = titleReplace[tr];
+			const entry = titleReplace[tr];
+			// locationTitleReplace holds plain "search": "replacement" pairs
+			const transform = typeof entry === "string" ? { search: tr, replace: entry } : entry;
 			if (typeof transform === "object") {
 				if (typeof transform.search !== "undefined" && transform.search !== "" && typeof transform.replace !== "undefined") {
 					const regParts = transform.search.match(/^\/(.+)\/([gim]*)$/);
