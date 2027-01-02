@@ -14,6 +14,7 @@ const translations = {
 	eo: "translations/eo.json", // Esperanto
 	es: "translations/es.json", // Spanish
 	et: "translations/et.json", // Estonian
+	fa: "translations/fa.json", // Persian
 	fi: "translations/fi.json", // Suomi
 	fr: "translations/fr.json", // French
 	fy: "translations/fy.json", // Frysk
