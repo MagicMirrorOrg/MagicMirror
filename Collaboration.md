@@ -4,38 +4,21 @@ This document describes how collaborators of this repository should work togethe
 
 ## Pull Requests
 
-### Target branch `develop`
+### Target branch is always `develop`
 
-- never merge your own PRs
+- never merge your own PRs, except release and development-version PRs created as part of the release process
 - never merge without someone having approved (approving and merging by the same person is allowed)
 - wait for all approvals requested (or the author decides something different in the comments)
 - PRs into `develop` should use **Squash and merge**
-
-### Target branch `master`
-
-- merge to `master` only for releases or other urgent issues (update notification is only triggered by tags)
-- merges to `master` should be tagged with the `mastermerge` label so that the test runs through
-- use **Create a merge commit** for every release PR from `develop` to `master`
 
 ## Issues
 
 - "real" issues are closed if the problem is solved and the fix is released
 - unrelated issues (e.g. related to a third-party module) are closed immediately with a comment to open an issue in the module repository or to discuss this further in the forum or Discord
 
-## Releases
-
-Set `<central-remote>` to the local remote for the relevant central
-`MagicMirrorOrg` repository and `<fork-remote>` to the remote for your fork.
-Run `git remote -v` to check both. If the central repository is not configured,
-add it with a local name such as `upstream`:
-
-```bash
-git remote add upstream https://github.com/MagicMirrorOrg/MagicMirror.git
-```
-
-For the documentation repository, use its repository URL instead. Replace
-`<central-remote>` and `<fork-remote>` in all commands below with the names
-shown by `git remote -v`.
+In commands below, replace `<central-remote>` with the local remote for the
+corresponding central `MagicMirrorOrg` repository and `<fork-remote>` with the
+local remote for your fork. Run `git remote -v` to check their names.
 
 Releases are done by:
 
@@ -50,17 +33,6 @@ Releases are done by:
 
 ### Deployment Steps
 
-- [ ] sync your fork with the central `develop` branch:
-  - [ ] run `git fetch <central-remote> develop && git switch develop && git merge <central-remote>/develop`
-  - [ ] push the result with `git push <fork-remote> develop`
-- [ ] create `prep-release` branch from `develop`
-  - [ ] update `package.json` and `package-lock.json` to reflect correct version number `2.xx.0`
-  - [ ] install all development and browser dependencies with `node --run install-mm:dev`
-  - [ ] run `node --run test:lint` and `node --run test`
-  - [ ] if `node --run test` reports a missing Playwright browser, run `npx playwright install --with-deps chromium` and retry
-  - [ ] commit and push all changes
-  - [ ] create pull request from `prep-release` to `develop` branch with title `Prepare Release 2.xx.0`
-  - [ ] after successful test run via GitHub Actions: merge pull request to `develop`
 - [ ] review the content of the automatically generated draft release named `unreleased`
   - [ ] check contributor names
   - [ ] check auto-generated minimum Node.js version and adjust it for better readability if necessary
@@ -68,21 +40,18 @@ Releases are done by:
   - [ ] change release name to `v2.xx.0`
   - [ ] save as draft
   - [ ] copy the release body for use in the release PR description
-- [ ] after successful test run via GitHub Actions: create pull request from `develop` to `master` branch
-  - [ ] add label `mastermerge`
-  - [ ] title of the PR is `Release 2.xx.0`
+- [ ] create a new pull request (name: `Release 2.xx.0`) with target branch `develop`
+  - [ ] update `package.json` and `package-lock.json` to reflect correct version number `2.xx.0`
+  - [ ] commit and push these changes
   - [ ] description of the PR is the body of the draft release with name `v2.xx.0`
-- [ ] review all `github-code-quality` / CodeQL review comments in the release PR (these comments are triggered automatically)
-  - [ ] triage findings: if non-critical, continue the release; if critical and unclear, check with other maintainers and postpone the release if needed
-  - [ ] if a finding is a false positive, dismiss it in the CodeQL alert with a short explanation
-- [ ] if the new PR shows merge conflicts:
-  - [ ] run `git fetch <central-remote> master`
-  - [ ] on `develop`, run `git merge FETCH_HEAD` to reproduce the conflicts locally
-  - [ ] if the merge completes without conflicts, push the merge commit and retry the release PR
-  - [ ] inspect every conflicting file and verify that `master` contains no missing hotfix
-  - [ ] if a hotfix or another missing change exists, resolve the regular merge with the relevant maintainer, commit, and push
-  - [ ] if every `master` change is already present in `develop`, run `git merge --abort && git merge -s ours FETCH_HEAD && git push <fork-remote> develop`
-- [ ] after PR tests run without issues, select **Create a merge commit** and merge the PR
+  - [ ] review all `github-code-quality` / CodeQL review comments in the release PR (these comments are triggered automatically)
+    - [ ] triage findings: if non-critical, continue the release; if critical and unclear, check with other maintainers and postpone the release if needed
+    - [ ] if a finding is a false positive, dismiss it in the CodeQL alert with a short explanation
+  - [ ] after successful test run via GitHub Actions: merge pull request to `develop` (allowed without approval)
+- [ ] update branch `master`
+  - [ ] do a fresh clone of this repo locally and `cd ./MagicMirror`
+  - [ ] check out `develop` with `git switch develop`
+  - [ ] move `master` to `develop` executing `git push origin develop:master`
 - [ ] edit draft release with name `v2.xx.0`
   - [ ] set corresponding version tag `v2.xx.0` (with `Select tag` and then `Create new tag`)
   - [ ] update release link in `Compare to previous Release` by replacing `develop` with the new tag `v2.xx.0`
@@ -90,10 +59,10 @@ Releases are done by:
 
 ### Draft new development release
 
-- [ ] check out `develop` branch
-- [ ] run `git fetch <central-remote> master && git merge FETCH_HEAD && git push <fork-remote> develop` to merge `master` into `develop`
-- [ ] update `package.json` and `package-lock.json` to reflect correct version number `2.xx.0-develop`
-- [ ] commit and push `develop` branch
+- [ ] create a new pull request (name: `update version for develop`) with target branch `develop`
+  - [ ] update `package.json` and `package-lock.json` to reflect correct version number `2.xx.0-develop`
+  - [ ] commit and push these changes
+  - [ ] merge pull request to `develop` (allowed without approval)
 - [ ] if the new release will be in January, update the year in `LICENSE.md`
 
 ### After release
