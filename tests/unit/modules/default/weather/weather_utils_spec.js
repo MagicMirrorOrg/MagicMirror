@@ -147,9 +147,28 @@ describe("Weather utils tests", () => {
 			expect(result.windSpeed).toBeCloseTo(22.369, 2);
 		});
 
-		it("should convert precipitationAmount correctly", () => {
-			const result = WeatherUtils.convertWeatherObjectToImperial({ precipitationAmount: 25.4, precipitationUnits: "mm" });
-			expect(result.precipitationAmount).toBeCloseTo(1, 5);
+		it.each([
+			[25.4, "mm", 1],
+			[2.54, "cm", 1],
+			[25.4, null, 1],
+			[25.4, undefined, 1],
+			[0, "mm", 0]
+		])("should label %s %s as inches after conversion", (amount, units, expected) => {
+			const input = { precipitationAmount: amount, precipitationUnits: units, precipitationProbability: 40 };
+			const result = WeatherUtils.convertWeatherObjectToImperial(input);
+
+			expect(result.precipitationAmount).toBeCloseTo(expected, 5);
+			expect(result.precipitationUnits).toBe("in");
+			expect(result.precipitationProbability).toBe(40);
+			expect(input.precipitationAmount).toBe(amount);
+			expect(input.precipitationUnits).toBe(units);
+		});
+
+		it.each([null, undefined])("should preserve units when precipitation is %s", (amount) => {
+			const result = WeatherUtils.convertWeatherObjectToImperial({ precipitationAmount: amount, precipitationUnits: "mm" });
+
+			expect(result.precipitationAmount).toBe(amount);
+			expect(result.precipitationUnits).toBe("mm");
 		});
 
 		it("should not modify properties that are not present", () => {

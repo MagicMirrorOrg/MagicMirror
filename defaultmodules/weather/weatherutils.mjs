@@ -190,7 +190,10 @@ const WeatherUtils = {
 		if (imperialWeatherObject.feelsLikeTemp != null) imperialWeatherObject.feelsLikeTemp = this.convertTemp(imperialWeatherObject.feelsLikeTemp, "imperial");
 		if (imperialWeatherObject.maxTemperature != null) imperialWeatherObject.maxTemperature = this.convertTemp(imperialWeatherObject.maxTemperature, "imperial");
 		if (imperialWeatherObject.minTemperature != null) imperialWeatherObject.minTemperature = this.convertTemp(imperialWeatherObject.minTemperature, "imperial");
-		if (imperialWeatherObject.precipitationAmount != null) imperialWeatherObject.precipitationAmount = this.convertPrecipitationToInch(imperialWeatherObject.precipitationAmount, imperialWeatherObject.precipitationUnits);
+		if (imperialWeatherObject.precipitationAmount != null) {
+			imperialWeatherObject.precipitationAmount = this.convertPrecipitationToInch(imperialWeatherObject.precipitationAmount, imperialWeatherObject.precipitationUnits);
+			imperialWeatherObject.precipitationUnits = "in";
+		}
 		if (imperialWeatherObject.temperature != null) imperialWeatherObject.temperature = this.convertTemp(imperialWeatherObject.temperature, "imperial");
 		if (imperialWeatherObject.windSpeed != null) imperialWeatherObject.windSpeed = this.convertWind(imperialWeatherObject.windSpeed, "imperial");
 
