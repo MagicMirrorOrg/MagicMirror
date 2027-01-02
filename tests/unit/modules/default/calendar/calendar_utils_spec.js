@@ -167,6 +167,16 @@ describe("Calendar utils tests", () => {
 		});
 	});
 
+	describe("titleTransform with search and replacement pairs", () => {
+		it("should replace each search text", () => {
+			expect(CalendarUtils.titleTransform("Main street 12, Floor 2", { "street ": "", "Floor 2": "2F" })).toBe("Main 12, 2F");
+		});
+
+		it("should accept a regular expression as search text", () => {
+			expect(CalendarUtils.titleTransform("Main Street 12", { "/street /i": "" })).toBe("Main 12");
+		});
+	});
+
 	describe("titleTransform with yearmatchgroup", () => {
 		it("should replace the birthday and wrap nicely", () => {
 			const transformedTitle = CalendarUtils.titleTransform("Luciella '2000", [{ search: "^([^']*) '(\\d{4})$", replace: "$1 ($2.)", yearmatchgroup: 2 }]);
