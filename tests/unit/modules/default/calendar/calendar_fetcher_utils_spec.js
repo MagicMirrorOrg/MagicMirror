@@ -32,6 +32,21 @@ describe("Calendar fetcher utils test", () => {
 			expect(filteredEvents[1].title).toBe("upcomingEvent");
 		});
 
+		it("should tell events with and without a duration apart", () => {
+			const plusOneHour = moment().add(1, "hours").toDate();
+			const plusTwoHours = moment().add(2, "hours").toDate();
+
+			const filteredEvents = CalendarFetcherUtils.filterEvents(
+				{
+					reminder: { type: "VEVENT", start: plusOneHour, end: plusOneHour, summary: "reminder" },
+					meeting: { type: "VEVENT", start: plusOneHour, end: plusTwoHours, summary: "meeting" }
+				},
+				defaultConfig
+			);
+
+			expect(filteredEvents.map((event) => event.hasDuration)).toEqual([false, true]);
+		});
+
 		it("should return only ongoing and upcoming full day events", () => {
 			const yesterday = moment().subtract(1, "days").startOf("day").toDate();
 			const today = moment().startOf("day").toDate();

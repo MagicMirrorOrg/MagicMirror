@@ -440,6 +440,12 @@ describe("Calendar utils tests", () => {
 			expect(run(build, event, config(overrides))).toBe(expected);
 		});
 
+		it("showEndsOnlyWithDuration hides the 23:59 that the fetcher sets for a reminder", () => {
+			const reminder = { start: at("2024-10-25T20:00:00"), end: at("2024-10-25T23:59:59") };
+			const text = run("buildAbsoluteTimeText", reminder, config({ dateFormat: "Do.MMM, HH:mm", showEndsOnlyWithDuration: true }), undefined, { hasDuration: false });
+			expect(text).toBe("25th.Oct, 20:00");
+		});
+
 		it("absolute same-day: dateFormat LLL does not duplicate the start time", () => {
 			const text = run("buildAbsoluteTimeText", timedSameDay, config({ dateFormat: "LLL" }));
 			expect(text.match(/\d{1,2}:\d{2}(?:\s?[AP]M)?/gi)).toHaveLength(2);
